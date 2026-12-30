@@ -1,4 +1,4 @@
-import { content } from '../content/index.ts';
+import { content, terrainType } from '../content/index.ts';
 import { distance, neighbours, tileCount, tilesWithin } from './hex.ts';
 import { isLand } from './map.ts';
 import type { GameMap } from './map.ts';
@@ -11,8 +11,10 @@ export function pickStarts(map: GameMap, count: number): number[] {
   const { coastBonus, smallestLandmass, smallestShareOfLand, tileValue } = content.map.starts;
   const beside = Array.from({ length: tileCount(map) }, (_, i) => neighbours(map, i));
   const land = beside.map((_, i) => isLand(map, i));
+  // Mountains wall off land for everyone but scouts, so a start needs enough open ground to settle.
+  const open = land.map((dry, i) => dry && !terrainType(map.terrain[i]).onlyFor);
   const total = land.filter(Boolean).length;
-  const spots = patches(beside, land, true)
+  const spots = patches(beside, open, true)
     .filter((patch) => patch.length >= Math.max(smallestLandmass, total * smallestShareOfLand))
     .flat()
     .filter((tile) => STARTABLE.has(map.terrain[tile]))

@@ -5,7 +5,7 @@
     { "id": "plains", "name": "Plains", "kind": "land", "food": 1, "wood": 1, "ore": 0, "moves": 1, "stack": 3, "note": "The map maker does not place plains yet." },
     { "id": "forest", "name": "Forest", "kind": "land", "food": 1, "wood": 2, "ore": 0, "moves": 2, "stack": 2 },
     { "id": "hills", "name": "Hills", "kind": "land", "food": 1, "wood": 0, "ore": 2, "moves": 2, "stack": 2 },
-    { "id": "mountains", "name": "Mountains", "kind": "land", "food": 0, "wood": 0, "ore": 3, "moves": 3, "stack": 1 },
+    { "id": "mountains", "name": "Mountains", "kind": "land", "food": 0, "wood": 0, "ore": 3, "moves": 3, "stack": 1, "onlyFor": ["scout"], "note": "Only scouts may enter (decided by Ken, Dec 30)." },
     { "id": "desert", "name": "Desert", "kind": "land", "food": 0, "wood": 0, "ore": 1, "moves": 1, "stack": 3 },
     { "id": "marsh", "name": "Marsh", "kind": "land", "food": 1, "wood": 1, "ore": 0, "moves": 2, "stack": 1 },
     { "id": "tundra", "name": "Tundra", "kind": "land", "food": 1, "wood": 1, "ore": 0, "moves": 1, "stack": 3, "note": "The map maker does not place tundra yet." },

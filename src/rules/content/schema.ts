@@ -21,6 +21,8 @@ export const PLACED_TERRAIN = [
 
 const era = z.strictObject({ id, name: text, veteranLevel: positive });
 
+const unitKind = z.enum(['civilian', 'scout', 'melee', 'ranged', 'mounted', 'siege', 'ship']);
+
 const terrain = z.strictObject({
   id,
   name: text,
@@ -30,10 +32,11 @@ const terrain = z.strictObject({
   ore: whole,
   moves: positive,
   stack: positive,
+  /** The only kinds of unit that may enter. Left out when any may. */
+  onlyFor: z.array(unitKind).min(1).optional(),
   note: text.optional(),
 });
 
-const unitKind = z.enum(['civilian', 'scout', 'melee', 'ranged', 'mounted', 'siege', 'ship']);
 const unit = z.strictObject({
   id,
   name: text,
@@ -230,6 +233,7 @@ export type ContentFiles = { [K in FileName]: z.infer<(typeof FILES)[K]> };
 export type Face = (typeof FACES)[number];
 export type Era = z.infer<typeof era>;
 export type Terrain = z.infer<typeof terrain>;
+export type UnitKind = z.infer<typeof unitKind>;
 export type UnitType = z.infer<typeof unit>;
 export type Tech = z.infer<typeof tech>;
 export type Building = z.infer<typeof building>;
