@@ -10,6 +10,8 @@ interface Props extends WorldEvents {
   seed: string;
   selected: number;
   reach: number[];
+  /** The move that led to this view, to show the unit walking. */
+  walk?: { unit: number; path: number[] };
   /** Where the camera starts, and how far out. */
   start: { tile: number; distance: number };
   /** The live world, for buttons that steer the camera. */
@@ -17,7 +19,7 @@ interface Props extends WorldEvents {
 }
 
 /** Puts the 3D world on the page and keeps it in step with the game. */
-export function WorldCanvas({ view, civs, seed, selected, reach, start, worldRef, onPick, onHour }: Props) {
+export function WorldCanvas({ view, civs, seed, selected, reach, walk, start, worldRef, onPick, onHour }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'building' | 'ready' | 'unsupported'>('building');
 
@@ -48,6 +50,7 @@ export function WorldCanvas({ view, civs, seed, selected, reach, start, worldRef
     if (!world) return;
     if (built.current === view.map) {
       world.show(view, civs, seed);
+      if (walk) world.walk(walk.unit, walk.path);
       return;
     }
     setState('building');
@@ -57,7 +60,7 @@ export function WorldCanvas({ view, civs, seed, selected, reach, start, worldRef
       setState('ready');
     }, 60);
     return () => clearTimeout(wait);
-  }, [worldRef, view, civs, seed]);
+  }, [worldRef, view, civs, seed, walk]);
 
   useEffect(() => {
     if (state === 'ready') worldRef.current?.lookAt(start.tile, start.distance, false);

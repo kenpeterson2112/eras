@@ -10,6 +10,7 @@ const MAY_IMPORT: Record<string, { folders: string[]; packages: string[] }> = {
   'src/rules': { folders: ['src/rules', 'data'], packages: ['zod'] },
   'src/players': { folders: ['src/players', 'src/rules'], packages: [] },
   'src/sim': { folders: ['src/sim', 'src/players', 'src/rules'], packages: [] },
+  'src/saves': { folders: ['src/saves', 'src/rules'], packages: [] },
   'src/world': { folders: ['src/world', 'src/rules'], packages: ['three'] },
 };
 

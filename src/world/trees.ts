@@ -9,7 +9,7 @@ import type { Landscape } from './landscape.ts';
 import { mix } from './maths.ts';
 import { cone, cylinder, model, place } from './models/kit.ts';
 import type { Part } from './models/kit.ts';
-import { extend, FOG } from './shared.ts';
+import { extend, FOG, TILES } from './shared.ts';
 import type { Uniforms } from './shared.ts';
 
 const PLANTS = {
@@ -58,18 +58,19 @@ const COVER: Record<string, Partial<Record<Plant, number>>> = {
 const CLEARING = 0.42;
 const REGION = 22;
 
-const SWAY = `transformed*=step(.5,risen(instanceMatrix[3].xz));transformed.x+=sin(uTime*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].z)*.05*position.y*position.y;`;
+/** Trees stay hidden in unseen land, and make way for a city. */
+const SWAY = `transformed*=step(.5,risen(instanceMatrix[3].xz))*step(tileAt(hexOf(instanceMatrix[3].xz)).b,.5);transformed.x+=sin(uTime*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].z)*.05*position.y*position.y;`;
 
 export function plantMaterials(uniforms: Uniforms) {
   return {
     material: extend(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), uniforms, {
-      vertexTop: `${FOG}\nuniform float uTime;varying vec2 vFog;`,
+      vertexTop: `${FOG}${TILES}\nuniform float uTime;varying vec2 vFog;`,
       vertex: `vFog=fogAt(instanceMatrix[3].xz);${SWAY}`,
       fragmentTop: `${FOG}\nvarying vec2 vFog;`,
       fragment: 'diffuseColor.rgb=fogged(diffuseColor.rgb,vFog);',
     }),
     shadow: extend(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }), uniforms, {
-      vertexTop: `${FOG}\nuniform float uTime;`,
+      vertexTop: `${FOG}${TILES}\nuniform float uTime;`,
       vertex: SWAY,
     }),
   };

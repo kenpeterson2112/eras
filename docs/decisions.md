@@ -29,14 +29,20 @@ Change any of these in `data/` if they are wrong.
 - Rivers run along tile edges, about one for every 40 land tiles. Their numbers are in `map.json`.
 - The map maker does not place plains or tundra, because Map forge does not either.
 - A unit that has not moved can always step onto a tile beside it, whatever the cost.
-- "Head start" is an extra opening with a small capital and a few units. "First settlers" is the doc's own.
+- "First settlers", the doc's own opening, is the default. "Head start" (a small capital and a few units) and
+  "Three families" (three settlers and a scout) are extras.
+- Cities stand at least 3 tiles apart, not on mountains, and not on another realm's land.
+- Founding a city needs a move left, and the settlers become the city.
+- City names after the capital are a list for each leader in `leaders.json`.
+- A move is planned from what the player can see. If something hidden is in the way, the unit stops short.
+- Until stage 6, rivals only found cities with the settlers they start with.
 - Classical and Medieval cities are drawn once a civ reaches those eras. Later eras use the Medieval look for now.
 - A unit's production cost is left out until stage 3, when costs become a mix of resources.
 
 ## Rules by stage
 
 - [x] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
-- [ ] Stage 2: moving, zone of control, founding cities, end turn, saves
+- [x] Stage 2: moving, zone of control, founding cities, end turn, saves
 - [ ] Stage 3: yields, growth, build slots, workers
 - [ ] Stage 4: battles, archers, fortifying, veterans, upgrades, barbarians, huts
 - [ ] Stage 5: research, links, level 3 unlocks, leaving an era, catch-up

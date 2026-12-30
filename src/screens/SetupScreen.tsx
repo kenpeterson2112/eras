@@ -47,6 +47,17 @@ export function SetupScreen({ setup, onChange, onBack, onPreview, onBegin }: Pro
               </button>
             ))}
           </div>
+          <label className="field">
+            <span className="field-name">Name of your realm</span>
+            <input
+              type="text"
+              maxLength={24}
+              autoComplete="off"
+              placeholder={leaders.find((leader) => leader.id === setup.leader)?.realm}
+              value={setup.realm}
+              onChange={(e) => set({ realm: e.target.value })}
+            />
+          </label>
         </section>
         <section className="window">
           <h2>World</h2>

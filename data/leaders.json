@@ -1,10 +1,10 @@
 {
-  "source": "Design doc: Earned interventions and leaders (proposal). Realms, capitals, colours and weak spots come from the New game mockup; only Ashoka's weak spot is decided.",
+  "source": "Design doc: Earned interventions and leaders (proposal). Realms, capitals, colours and weak spots come from the New game mockup. The other city names are assumed; only Ashoka's weak spot is decided.",
   "leaders": [
-    { "id": "ptolemy", "name": "Ptolemy I", "realm": "Ptolemaic Egypt", "capital": "Alexandria", "color": "#38c2d6", "specialty": ["science"], "weakSpot": "exploration", "why": "Founded the Library of Alexandria" },
-    { "id": "alexander", "name": "Alexander the Great", "realm": "Macedon", "capital": "Pella", "color": "#e0483c", "specialty": ["war"], "weakSpot": "construction", "why": "Conquered from Greece to India" },
-    { "id": "qin", "name": "Qin Shi Huang", "realm": "Qin", "capital": "Xianyang", "color": "#f0b93a", "specialty": ["construction"], "weakSpot": "diplomacy", "why": "Great Wall and the terracotta army" },
-    { "id": "hatshepsut", "name": "Hatshepsut", "realm": "Egypt", "capital": "Thebes", "color": "#5fd08a", "specialty": ["exploration", "trade"], "weakSpot": "war", "why": "Sent the trading voyage to Punt" },
-    { "id": "ashoka", "name": "Ashoka", "realm": "Maurya", "capital": "Pataliputra", "color": "#b06be0", "specialty": ["diplomacy"], "weakSpot": "war", "why": "Turned from conquest to peace" }
+    { "id": "ptolemy", "name": "Ptolemy I", "realm": "Ptolemaic Egypt", "capital": "Alexandria", "cities": ["Ptolemais", "Naucratis", "Berenice", "Arsinoe", "Canopus", "Pelusium", "Paraetonium", "Philae", "Oxyrhynchus", "Crocodilopolis"], "color": "#38c2d6", "specialty": ["science"], "weakSpot": "exploration", "why": "Founded the Library of Alexandria" },
+    { "id": "alexander", "name": "Alexander the Great", "realm": "Macedon", "capital": "Pella", "cities": ["Aegae", "Amphipolis", "Philippi", "Dion", "Beroea", "Edessa", "Methone", "Pydna", "Olynthus", "Stageira"], "color": "#e0483c", "specialty": ["war"], "weakSpot": "construction", "why": "Conquered from Greece to India" },
+    { "id": "qin", "name": "Qin Shi Huang", "realm": "Qin", "capital": "Xianyang", "cities": ["Yong", "Yueyang", "Jingyang", "Hanzhong", "Handan", "Daliang", "Linzi", "Shouchun", "Xinzheng", "Chengdu"], "color": "#f0b93a", "specialty": ["construction"], "weakSpot": "diplomacy", "why": "Great Wall and the terracotta army" },
+    { "id": "hatshepsut", "name": "Hatshepsut", "realm": "Egypt", "capital": "Thebes", "cities": ["Memphis", "Abydos", "Elephantine", "Heliopolis", "Hermopolis", "Edfu", "Dendera", "Bubastis", "Tanis", "Avaris"], "color": "#5fd08a", "specialty": ["exploration", "trade"], "weakSpot": "war", "why": "Sent the trading voyage to Punt" },
+    { "id": "ashoka", "name": "Ashoka", "realm": "Maurya", "capital": "Pataliputra", "cities": ["Taxila", "Ujjain", "Tosali", "Rajagriha", "Vaishali", "Suvarnagiri", "Kausambi", "Mathura", "Sarnath", "Sanchi"], "color": "#b06be0", "specialty": ["diplomacy"], "weakSpot": "war", "why": "Turned from conquest to peace" }
   ]
 }

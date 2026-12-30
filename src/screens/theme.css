@@ -40,7 +40,7 @@ h2 {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *:not(.toast) {
     transition: none !important;
     animation: none !important;
   }
@@ -130,11 +130,24 @@ svg {
   opacity: 0.5;
   cursor: default;
 }
-.title-block .button {
+.title-buttons {
+  display: grid;
+  gap: 10px;
+  width: 230px;
   margin-top: 12px;
+}
+.title-buttons .button {
   min-height: 54px;
-  min-width: 200px;
   font-size: 19px;
+}
+.button small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.button.danger {
+  background: linear-gradient(180deg, #ff8f6e, #b3322a);
 }
 .hint {
   margin: 0;
@@ -268,8 +281,8 @@ input[type='range'] {
   display: flex;
   gap: 8px;
 }
-.seed input {
-  flex: 1;
+input[type='text'] {
+  width: 100%;
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--edge);
@@ -544,13 +557,74 @@ input[type='range'] {
   margin: 0;
   font-size: 14px;
 }
-.preview-buttons {
+.dock-buttons {
   flex: 1 1 260px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
-.preview-buttons .button {
+.dock-buttons .button {
   flex: 0 1 190px;
   min-height: 50px;
+}
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.panel-actions:empty {
+  display: none;
+}
+.messages {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 72px);
+  left: max(10px, env(safe-area-inset-left));
+  width: min(calc(100% - 86px), 380px);
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+.toast {
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: rgb(10 16 64 / 0.92);
+  font-size: 15px;
+  animation: toast 4.5s forwards;
+}
+.toast.stays {
+  animation: none;
+}
+@keyframes toast {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Saved games */
+.save header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.save header .button {
+  min-width: 90px;
+}
+.save-turns,
+.save-delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.save p {
+  margin: 0;
 }

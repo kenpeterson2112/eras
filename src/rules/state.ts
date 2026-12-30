@@ -1,9 +1,12 @@
 import type { GameMap } from './map/map.ts';
+import type { Command } from './commands.ts';
 import type { MapOptions } from './map/make-map.ts';
 
 /** Everything chosen on the new game screen. */
 export interface Setup extends MapOptions {
   leader: string;
+  /** The player's own name for their realm, or empty for the leader's. */
+  realm: string;
   rivals: number;
   opening: string;
 }
@@ -11,6 +14,7 @@ export interface Setup extends MapOptions {
 export interface Civ {
   id: number;
   leader: string;
+  realm: string;
   era: string;
   /** Tiles this civ has ever seen. */
   explored: boolean[];
@@ -37,8 +41,14 @@ export interface Unit {
 export interface GameState {
   setup: Setup;
   turn: number;
+  /** The civ whose turn it is. */
+  active: number;
+  /** The next unused number for a unit or city. */
+  nextId: number;
   map: GameMap;
   civs: Civ[];
   cities: City[];
   units: Unit[];
+  /** Every command so far. With the setup, this replays the whole game. */
+  history: { civ: number; command: Command }[];
 }

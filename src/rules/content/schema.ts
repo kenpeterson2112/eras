@@ -47,6 +47,7 @@ const unit = z.strictObject({
   range: positive.optional(),
   carries: positive.optional(),
   coastOnly: z.boolean().optional(),
+  foundsCities: z.boolean().optional(),
   moveOrAttack: z.boolean().optional(),
   ignoresRivers: z.boolean().optional(),
   cannotBeAttacked: z.boolean().optional(),
@@ -94,6 +95,8 @@ const leader = z.strictObject({
   name: text,
   realm: text,
   capital: text,
+  /** Names for the cities after the capital, in order. */
+  cities: z.array(text),
   color,
   specialty: z.array(area).min(1),
   weakSpot: area,
@@ -128,6 +131,8 @@ const rules = z.strictObject({
   cities: z.strictObject({
     source: text,
     radius: positive,
+    closestTogether: positive,
+    cannotFoundOn: z.array(id),
     buildSlotSizes: z.array(positive).min(1),
     sizeCapWithoutAqueduct: positive,
   }),
