@@ -1,0 +1,34 @@
+{
+  "source": "New game mockup (defaults); Design doc: First-age units (settlers opening). The head start opening is a proposal",
+  "defaults": {
+    "size": "large",
+    "shape": "islands",
+    "landPercent": 33,
+    "moisture": 0,
+    "leader": "hatshepsut",
+    "rivals": 3,
+    "opening": "head-start"
+  },
+  "openings": [
+    {
+      "id": "settlers",
+      "name": "First settlers",
+      "about": "A settler and a scout, and everything still to find.",
+      "city": false,
+      "onStart": ["settlers", "scout"],
+      "nearby": [],
+      "ships": [],
+      "scouted": 0
+    },
+    {
+      "id": "head-start",
+      "name": "Head start",
+      "about": "A small capital, a few units and some land already scouted.",
+      "city": true,
+      "onStart": [],
+      "nearby": [["settlers"], ["warriors", "warriors", "warriors"], ["archers"], ["scout"]],
+      "ships": ["galley"],
+      "scouted": 5
+    }
+  ]
+}

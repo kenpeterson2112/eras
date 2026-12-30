@@ -1,8 +1,9 @@
 {
   "movement": {
-    "source": "Design doc: Terrain movement costs, Zone of control (decided)",
+    "source": "Design doc: Terrain movement costs, Zone of control (decided). Letting a rested unit always take one step is assumed, as a unit with 1 move could never enter a forest otherwise",
     "riverCrossing": 1,
     "road": 0.5,
+    "firstStepAlwaysAllowed": true,
     "enemyNeighbourEndsMove": true
   },
   "stacking": {
@@ -10,6 +11,10 @@
     "fort": 4,
     "city": 5,
     "homeWaters": 4
+  },
+  "yields": {
+    "source": "Design doc: Tile yields (proposal). Yields by terrain are in terrain.json",
+    "riverFood": 1
   },
   "sight": {
     "source": "Design doc: Fog of war (decided). Each unit's own sight is in units.json",

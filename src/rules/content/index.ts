@@ -2,9 +2,11 @@ import buildings from '../../../data/buildings.json' with { type: 'json' };
 import eras from '../../../data/eras.json' with { type: 'json' };
 import governments from '../../../data/governments.json' with { type: 'json' };
 import leaders from '../../../data/leaders.json' with { type: 'json' };
+import map from '../../../data/map.json' with { type: 'json' };
 import puzzles from '../../../data/puzzles.json' with { type: 'json' };
 import resources from '../../../data/resources.json' with { type: 'json' };
 import rules from '../../../data/rules.json' with { type: 'json' };
+import setup from '../../../data/setup.json' with { type: 'json' };
 import techs from '../../../data/techs.json' with { type: 'json' };
 import terrain from '../../../data/terrain.json' with { type: 'json' };
 import units from '../../../data/units.json' with { type: 'json' };
@@ -15,7 +17,7 @@ export type * from './schema.ts';
 
 function load() {
   const result = checkContent({
-    buildings, eras, governments, leaders, puzzles, resources, rules, techs, terrain, units, wonders,
+    buildings, eras, governments, leaders, map, puzzles, resources, rules, setup, techs, terrain, units, wonders,
   });
   if (!result.ok)
     throw new Error(result.issues.map((i) => `data/${i.file}.json ${i.path.join('.')}: ${i.message}`).join('\n'));
@@ -33,9 +35,24 @@ function load() {
     wonderFaces: c.wonders.eraFaces,
     puzzles: c.puzzles.puzzles,
     rules: c.rules,
+    map: c.map,
+    setup: c.setup,
   };
 }
 
 /** Everything in data/, checked. The rules read their numbers from here. */
 export const content = load();
 export type Content = typeof content;
+
+const terrainById = new Map(content.terrain.map((t) => [t.id, t]));
+const unitById = new Map(content.units.map((u) => [u.id, u]));
+const leaderById = new Map(content.leaders.map((l) => [l.id, l]));
+
+function find<T>(rows: Map<string, T>, id: string): T {
+  const row = rows.get(id);
+  if (!row) throw new Error(`Nothing in data/ is called "${id}"`);
+  return row;
+}
+export const terrainType = (id: string) => find(terrainById, id);
+export const unitType = (id: string) => find(unitById, id);
+export const leaderOf = (id: string) => find(leaderById, id);

@@ -1,0 +1,299 @@
+import {
+  ACESFilmicToneMapping, Fog, Group, InstancedMesh, Material, Mesh, PCFSoftShadowMap, PlaneGeometry, Points, Scene, Vector3,
+  WebGLRenderer,
+} from 'three';
+import { tileCentre, tileUnder } from '../rules/map/hex.ts';
+import type { PlayerView } from '../rules/sight.ts';
+import { CameraRig } from './camera.ts';
+import { buildCities, buildingMaterial } from './cities.ts';
+import { buildGround, groundMaterial, groundShadow, heightTexture, riverGeometry } from './ground.ts';
+import { Labels } from './labels.ts';
+import { Landscape } from './landscape.ts';
+import { clamp, mix, smooth } from './maths.ts';
+import { makeUniforms, TileTextures } from './shared.ts';
+import { Birds, clouds, Daylight, skyDome } from './sky.ts';
+import { plantMaterials, Trees } from './trees.ts';
+import { stacksIn, UnitFigures } from './units.ts';
+import { waterMaterial } from './water.ts';
+
+/** What the world needs to know about a civ to draw it. */
+export interface CivLook {
+  color: string;
+  era: string;
+}
+
+export interface WorldEvents {
+  /** A tile was tapped, or -1 for a tap off the map. */
+  onPick: (tile: number) => void;
+  /** The clock moved on, while it is running. */
+  onHour: (hour: number) => void;
+}
+
+/** Slower than this per frame, in seconds, and the picture gets simpler. */
+const TOO_SLOW = 0.034;
+
+/** Draws a player's view of the game as a 3D world inside a page element. */
+export class World {
+  events: WorldEvents;
+  running = false;
+  private host: HTMLElement;
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private haze = new Fog(0xffffff, 60, 170);
+  private uniforms = makeUniforms();
+  private daylight = new Daylight();
+  private rig: CameraRig;
+  private labels = new Labels();
+  private tiles = new TileTextures(this.uniforms);
+  private figures = new UnitFigures();
+  private birds = new Birds();
+  private sky = skyDome(this.uniforms);
+  private ground = groundMaterial(this.uniforms);
+  private groundShadow = groundShadow(this.uniforms);
+  private plants = plantMaterials(this.uniforms);
+  private buildings = buildingMaterial(this.uniforms);
+  private riverWater = waterMaterial(this.uniforms, true);
+  private view?: PlayerView;
+  private land?: Landscape;
+  /** Everything built from the map, rebuilt only when the map changes. */
+  private terrain = new Group();
+  private trees?: Trees;
+  private cities = new Group();
+  private selected = -1;
+  private reach: number[] = [];
+  private hour = 16.5;
+  private grid = 1;
+  private calm: boolean;
+  private phone: boolean;
+  private pixelRatio: number;
+  private shadowAt = new Vector3(Infinity, 0, 0);
+  private shadowReach = 0;
+  private shadowStale = true;
+  private last = 0;
+  private pace = 0;
+  private frames = 0;
+  private resizing: ResizeObserver;
+
+  /** Throws if the browser has no WebGL. */
+  constructor(host: HTMLElement, events: WorldEvents) {
+    this.host = host;
+    this.events = events;
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.phone = Math.min(screen.width, screen.height) < 700;
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', '3D view of the world. Drag to move, pinch or scroll to zoom, tap a tile to look at it.');
+    canvas.tabIndex = 0;
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.pixelRatio = Math.min(devicePixelRatio || 1, this.phone ? 1.75 : 2);
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    host.append(canvas, this.labels.element);
+    this.rig = new CameraRig(canvas, this.tap);
+
+    const { sun, soft } = this.daylight;
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(this.phone ? 1536 : 2048);
+    sun.shadow.bias = -0.0014;
+    sun.shadow.normalBias = 0.05;
+    this.scene.fog = this.haze;
+    const sea = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), waterMaterial(this.uniforms, false));
+    sea.frustumCulled = false;
+    sea.renderOrder = 1;
+    this.scene.add(soft, sun, sun.target, this.sky, sea, this.figures.group, this.birds.mesh);
+    this.setHour(this.hour);
+    this.resizing = new ResizeObserver(this.resize);
+    this.resizing.observe(host);
+    this.resize();
+  }
+
+  /** Shows a view of the game. The land is only rebuilt when the map is a new one. */
+  show(view: PlayerView, civs: CivLook[], seed: string) {
+    const colors = civs.map((civ) => civ.color);
+    if (view.map !== this.view?.map) this.buildTerrain(view, seed);
+    this.view = view;
+    const land = this.land!;
+    this.tiles.show(view, land, colors);
+    this.tiles.mark(this.selected, this.reach);
+
+    this.scene.remove(this.cities);
+    disposeInstances(this.cities);
+    this.cities = buildCities(view, civs.map((civ) => civ.era), land, this.buildings);
+    this.scene.add(this.cities);
+
+    const stacks = stacksIn(view);
+    this.figures.show(view, stacks, colors, land);
+    this.labels.show(view, stacks, colors, land);
+    this.birds.circle(view.cities.filter((city) => view.fog[city.tile] === 'visible').map((city) => tileCentre(view.map, city.tile)));
+    this.shadowStale = true;
+    if (!this.last) {
+      this.last = performance.now();
+      this.renderer.setAnimationLoop(this.frame);
+    }
+  }
+
+  /** Outlines one tile, and the tiles a unit there could move to. */
+  select(tile: number, reach: number[] = []) {
+    this.selected = tile;
+    this.reach = reach;
+    this.tiles.mark(tile, reach);
+  }
+
+  lookAt(tile: number, distance?: number, glide = true) {
+    if (!this.view) return;
+    const { x, z } = tileCentre(this.view.map, tile);
+    this.rig.go(x, z, distance, glide && !this.calm);
+  }
+
+  zoom(by: number) {
+    this.rig.zoom(by);
+  }
+
+  setHour(hour: number) {
+    this.hour = hour;
+    this.daylight.set(hour, this.uniforms, this.haze, this.renderer);
+    this.shadowStale = true;
+  }
+
+  setGrid(shown: boolean) {
+    this.grid = shown ? 1 : 0;
+  }
+
+  dispose() {
+    this.renderer.setAnimationLoop(null);
+    this.resizing.disconnect();
+    this.rig.dispose();
+    disposeInstances(this.scene);
+    this.scene.traverse((thing) => {
+      if (!(thing instanceof Mesh || thing instanceof Points)) return;
+      thing.geometry.dispose();
+      for (const material of [thing.material, thing.customDepthMaterial].flat())
+        if (material instanceof Material) material.dispose();
+    });
+    for (const { value } of [this.uniforms.uHeights, this.uniforms.uFog, this.uniforms.uTiles]) value.dispose();
+    this.daylight.sun.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+    this.labels.element.remove();
+  }
+
+  private buildTerrain(view: PlayerView, seed: string) {
+    const old = this.terrain;
+    this.scene.remove(old);
+    this.trees?.dispose();
+    for (const thing of old.children)
+      if (thing instanceof Points) {
+        thing.geometry.dispose();
+        (thing.material as Material).dispose();
+      } else if (thing !== this.trees?.group) thing.traverse((part) => part instanceof Mesh && part.geometry.dispose());
+
+    const land = new Landscape(view.map, seed, this.phone ? 0.28 : 0.21);
+    const { uOrigin, uExtent, uHeights } = this.uniforms;
+    uOrigin.value.set(land.minX, land.minZ);
+    uExtent.value.set(land.width, land.depth);
+    uHeights.value.dispose();
+    uHeights.value = heightTexture(land);
+    const rivers = new Mesh(riverGeometry(land), this.riverWater);
+    rivers.renderOrder = 2;
+    this.trees = new Trees(land, seed, this.plants);
+    this.terrain = new Group();
+    this.terrain.add(buildGround(land, this.ground, this.groundShadow), rivers, this.trees.group, clouds(this.uniforms, land));
+    this.scene.add(this.terrain);
+    this.land = this.rig.land = land;
+  }
+
+  private tap = (x: number, y: number) => {
+    const { view, land } = this;
+    if (!view || !land) return;
+    // Badges float above their tile, so a tap on one means the tile it belongs to.
+    let tile = this.labels.tileAt(x, y);
+    if (tile < 0) {
+      const place = this.rig.placeAt(x, y, (px, pz) => {
+        const under = tileUnder(view.map, px, pz);
+        return under < 0 || view.fog[under] === 'unseen' ? 0 : Math.max(0, land.heightAt(px, pz));
+      });
+      if (place) tile = tileUnder(view.map, place.x, place.z);
+    }
+    this.events.onPick(tile);
+  };
+
+  private resize = () => {
+    const { clientWidth: width, clientHeight: height } = this.host;
+    if (!width || !height) return;
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.setSize(width, height);
+    this.rig.resize(width, height);
+    this.uniforms.uPointScale.value =
+      (height * this.pixelRatio) / (2 * Math.tan((this.rig.camera.fov * Math.PI) / 360));
+    this.labels.remeasure();
+  };
+
+  private frame = (now: number) => {
+    const seconds = clamp((now - this.last) / 1000, 0, 0.1);
+    this.simplify((now - this.last) / 1000);
+    this.last = now;
+    const { uniforms, rig } = this;
+    if (!this.calm) uniforms.uTime.value += seconds;
+    if (this.running) {
+      const before = Math.floor(this.hour * 4);
+      this.setHour((this.hour + seconds * 0.45) % 24);
+      if (Math.floor(this.hour * 4) !== before) this.events.onHour(this.hour);
+    }
+    uniforms.uGrid.value += (this.grid - uniforms.uGrid.value) * Math.min(1, seconds * 6);
+    rig.update(seconds);
+    const away = rig.now.distance * rig.pullBack;
+    uniforms.uFar.value = smooth(14, 48, rig.now.distance);
+    this.haze.near = uniforms.uHazeNear.value = away * 1.1 + 14;
+    this.haze.far = uniforms.uHazeFar.value = away * 2.2 + 85;
+    this.sky.position.copy(rig.camera.position);
+    this.figures.move(uniforms.uTime.value);
+    this.birds.move(uniforms.uTime.value, uniforms.uNight.value);
+    this.aimShadows(away);
+    this.renderer.render(this.scene, rig.camera);
+    this.labels.place(rig.camera, this.host.clientWidth, this.host.clientHeight);
+  };
+
+  /** Shadows only cover what is near, and are only redrawn when that or the sun has moved. */
+  private aimShadows(away: number) {
+    const { now } = this.rig;
+    const reach = clamp(away * 0.95, 11, 52);
+    const drift = Math.hypot(now.x - this.shadowAt.x, now.z - this.shadowAt.z);
+    if (!this.shadowStale && drift < reach * 0.12 && Math.abs(reach - this.shadowReach) < reach * 0.15) return;
+    this.shadowAt.set(now.x, 0, now.z);
+    this.shadowReach = reach;
+    this.shadowStale = false;
+    const { sun, direction } = this.daylight;
+    const box = sun.shadow.camera;
+    box.left = box.bottom = -reach;
+    box.right = box.top = reach;
+    box.near = 1;
+    box.far = 160;
+    box.updateProjectionMatrix();
+    sun.target.position.copy(this.shadowAt);
+    sun.position.copy(this.shadowAt).addScaledVector(direction, 80);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** On a slow device: a softer picture first, then no shadows, then fewer trees. */
+  private simplify(seconds: number) {
+    // A long gap is a hidden tab, not a slow one.
+    if (seconds > 1) return;
+    this.pace = mix(this.pace, seconds, 0.05);
+    if (++this.frames < 60 || this.pace < TOO_SLOW) return;
+    this.frames = 0;
+    this.pace = 0;
+    if (this.pixelRatio > 1) {
+      this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
+      this.resize();
+    } else if (this.daylight.sun.castShadow) this.daylight.sun.castShadow = false;
+    else this.trees?.thin(0.5);
+  }
+}
+
+function disposeInstances(group: Group | Scene) {
+  group.traverse((thing) => {
+    if (thing instanceof InstancedMesh) thing.dispose();
+  });
+}

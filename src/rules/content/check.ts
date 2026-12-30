@@ -1,4 +1,4 @@
-import { FACES, FILES } from './schema.ts';
+import { FACES, FILES, PLACED_TERRAIN } from './schema.ts';
 import type { ContentFiles, Face, FileName } from './schema.ts';
 
 /** A problem in a data file. `path` leads to the value, e.g. ['units', 3, 'moves']. */
@@ -48,12 +48,12 @@ function checkReferences(c: ContentFiles): Issue[] {
     return seen;
   };
   const eras = unique('eras', 'eras', c.eras.eras);
-  unique('terrain', 'terrain', c.terrain.terrain);
-  unique('units', 'units', c.units.units);
+  const terrain = unique('terrain', 'terrain', c.terrain.terrain);
+  const units = unique('units', 'units', c.units.units);
   const techs = unique('techs', 'techs', c.techs.techs);
   unique('buildings', 'buildings', c.buildings.buildings);
   unique('resources', 'resources', c.resources.resources);
-  unique('leaders', 'leaders', c.leaders.leaders);
+  const leaders = unique('leaders', 'leaders', c.leaders.leaders);
   unique('governments', 'governments', c.governments.governments);
   unique('puzzles', 'puzzles', c.puzzles.puzzles);
 
@@ -78,6 +78,28 @@ function checkReferences(c: ContentFiles): Issue[] {
     const [a, b] = link.techs.map((id) => c.techs.techs.find((t) => t.id === id));
     if (a && b && !areNeighbourFaces(a.face, b.face))
       issues.push({ file: 'techs', path: ['links', i], message: `${a.face} and ${b.face} are not neighbouring faces` });
+  });
+
+  for (const id of PLACED_TERRAIN)
+    if (!terrain.has(id)) issues.push({ file: 'terrain', path: ['terrain'], message: `the map maker needs "${id}"` });
+  for (const id of terrain)
+    if (!(id in c.map.starts.tileValue))
+      issues.push({ file: 'map', path: ['starts', 'tileValue'], message: `no value for "${id}"` });
+  for (const id of Object.keys(c.map.starts.tileValue))
+    if (!terrain.has(id))
+      issues.push({ file: 'map', path: ['starts', 'tileValue', id], message: `no terrain called "${id}"` });
+
+  const openings = unique('setup', 'openings', c.setup.openings);
+  const { defaults } = c.setup;
+  if (!openings.has(defaults.opening))
+    issues.push({ file: 'setup', path: ['defaults', 'opening'], message: `no opening called "${defaults.opening}"` });
+  if (!leaders.has(defaults.leader))
+    issues.push({ file: 'setup', path: ['defaults', 'leader'], message: `no leader called "${defaults.leader}"` });
+  if (defaults.rivals >= leaders.size)
+    issues.push({ file: 'setup', path: ['defaults', 'rivals'], message: 'each rival needs a leader of its own' });
+  c.setup.openings.forEach((opening, i) => {
+    for (const id of [...opening.onStart, ...opening.nearby.flat(), ...opening.ships])
+      if (!units.has(id)) issues.push({ file: 'setup', path: ['openings', i], message: `no unit called "${id}"` });
   });
   return issues;
 }

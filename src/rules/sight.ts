@@ -1,0 +1,61 @@
+import { landOwners } from './cities/land.ts';
+import { content, unitType } from './content/index.ts';
+import { tileCount, tilesWithin } from './map/hex.ts';
+import type { GameMap } from './map/map.ts';
+import type { City, GameState, Unit } from './state.ts';
+
+const HIGH_GROUND = new Set(['hills', 'mountains']);
+
+/** What a civ's units and cities can see right now. */
+export function visibleTiles(state: Pick<GameState, 'map' | 'cities' | 'units'>, civ: number): boolean[] {
+  const { sight, cities } = content.rules;
+  const seen = new Array<boolean>(tileCount(state.map)).fill(false);
+  const look = (from: number, radius: number) => {
+    for (const tile of tilesWithin(state.map, from, radius)) seen[tile] = true;
+  };
+  for (const city of state.cities) if (city.civ === civ) look(city.tile, cities.radius);
+  for (const unit of state.units)
+    if (unit.civ === civ)
+      look(unit.tile, unitType(unit.type).sight + (HIGH_GROUND.has(state.map.terrain[unit.tile]) ? sight.highGroundBonus : 0));
+  return seen;
+}
+
+export type Fog = 'unseen' | 'explored' | 'visible';
+
+/** The game as one player sees it. Screens draw this, never the full record. */
+export interface PlayerView {
+  map: GameMap;
+  /** The civ looking, or -1 for a map preview. */
+  civ: number;
+  fog: Fog[];
+  owners: number[];
+  cities: City[];
+  units: Unit[];
+}
+
+export function playerView(state: GameState, civ: number): PlayerView {
+  const visible = visibleTiles(state, civ);
+  const { explored } = state.civs[civ];
+  const fog = visible.map((now, tile): Fog => (now ? 'visible' : explored[tile] ? 'explored' : 'unseen'));
+  return {
+    map: state.map,
+    civ,
+    fog,
+    owners: landOwners(state).map((owner, tile) => (fog[tile] === 'unseen' ? -1 : owner)),
+    cities: state.cities.filter((city) => fog[city.tile] !== 'unseen'),
+    units: state.units.filter((unit) => visible[unit.tile]),
+  };
+}
+
+/** A whole map with nothing hidden and nobody on it, to look over before a game starts. */
+export function mapPreview(map: GameMap): PlayerView {
+  const count = tileCount(map);
+  return {
+    map,
+    civ: -1,
+    fog: new Array<Fog>(count).fill('visible'),
+    owners: new Array<number>(count).fill(-1),
+    cities: [],
+    units: [],
+  };
+}

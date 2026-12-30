@@ -25,11 +25,17 @@ Change any of these in `data/` if they are wrong.
 - Entering any water tile costs a ship 1 move.
 - Caravans and Envoys move 1 tile.
 - The Scout has no attack or defense yet.
+- The map is made of hexes, which the doc still lists as an open question.
+- Rivers run along tile edges, about one for every 40 land tiles. Their numbers are in `map.json`.
+- The map maker does not place plains or tundra, because Map forge does not either.
+- A unit that has not moved can always step onto a tile beside it, whatever the cost.
+- "Head start" is an extra opening with a small capital and a few units. "First settlers" is the doc's own.
+- Classical and Medieval cities are drawn once a civ reaches those eras. Later eras use the Medieval look for now.
 - A unit's production cost is left out until stage 3, when costs become a mix of resources.
 
 ## Rules by stage
 
-- [ ] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
+- [x] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
 - [ ] Stage 2: moving, zone of control, founding cities, end turn, saves
 - [ ] Stage 3: yields, growth, build slots, workers
 - [ ] Stage 4: battles, archers, fortifying, veterans, upgrades, barbarians, huts

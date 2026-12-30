@@ -9,11 +9,12 @@ https://kenpeterson2112.github.io/eras/
 | --- | --- |
 | `data/` | Every number and list you might want to tune |
 | `src/rules/` | The game itself, with no screen code |
+| `src/world/` | The 3D world, drawn from what the player can see |
 | `src/screens/` | React screens |
 | `tests/` | Rule checks |
 | `docs/` | The design decisions as a checklist |
 
-The rules never import anything from the screens. `tests/boundaries.test.ts` checks that
+The rules never import anything from the world or the screens. `tests/boundaries.test.ts` checks that
 on every change, and the rules are also compiled with no browser types.
 
 ## Changing a number
