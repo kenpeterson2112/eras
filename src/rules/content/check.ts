@@ -1,0 +1,83 @@
+import { FACES, FILES } from './schema.ts';
+import type { ContentFiles, Face, FileName } from './schema.ts';
+
+/** A problem in a data file. `path` leads to the value, e.g. ['units', 3, 'moves']. */
+export interface Issue {
+  file: FileName;
+  path: (string | number)[];
+  message: string;
+}
+
+export type CheckResult = { ok: true; content: ContentFiles } | { ok: false; issues: Issue[] };
+
+/** Faces sit around a box, so each links only to the faces either side of it. */
+export function areNeighbourFaces(a: Face, b: Face): boolean {
+  return (FACES.indexOf(a) - FACES.indexOf(b) + FACES.length) % 2 === 1;
+}
+
+/** Checks every data file on its own, then the references between them. */
+export function checkContent(raw: Record<FileName, unknown>): CheckResult {
+  const issues: Issue[] = [];
+  const parsed: Partial<Record<FileName, unknown>> = {};
+  for (const file of Object.keys(FILES) as FileName[]) {
+    const result = FILES[file].safeParse(raw[file]);
+    if (result.success) parsed[file] = result.data;
+    else
+      for (const issue of result.error.issues) {
+        const path = issue.path as (string | number)[];
+        // Point at the misspelt field itself, not the object around it.
+        if (issue.code === 'unrecognized_keys')
+          for (const key of issue.keys) issues.push({ file, path: [...path, key], message: `unknown field "${key}"` });
+        else issues.push({ file, path, message: issue.message });
+      }
+  }
+  if (issues.length) return { ok: false, issues };
+  const content = parsed as ContentFiles;
+  issues.push(...checkReferences(content));
+  return issues.length ? { ok: false, issues } : { ok: true, content };
+}
+
+function checkReferences(c: ContentFiles): Issue[] {
+  const issues: Issue[] = [];
+  const unique = (file: FileName, list: string, rows: { id: string }[]) => {
+    const seen = new Set<string>();
+    rows.forEach((row, i) => {
+      if (seen.has(row.id)) issues.push({ file, path: [list, i, 'id'], message: `"${row.id}" is used twice` });
+      seen.add(row.id);
+    });
+    return seen;
+  };
+  const eras = unique('eras', 'eras', c.eras.eras);
+  unique('terrain', 'terrain', c.terrain.terrain);
+  unique('units', 'units', c.units.units);
+  const techs = unique('techs', 'techs', c.techs.techs);
+  unique('buildings', 'buildings', c.buildings.buildings);
+  unique('resources', 'resources', c.resources.resources);
+  unique('leaders', 'leaders', c.leaders.leaders);
+  unique('governments', 'governments', c.governments.governments);
+  unique('puzzles', 'puzzles', c.puzzles.puzzles);
+
+  const inEra = (file: FileName, list: string, rows: { era: string }[]) =>
+    rows.forEach((row, i) => {
+      if (!eras.has(row.era)) issues.push({ file, path: [list, i, 'era'], message: `no era called "${row.era}"` });
+    });
+  inEra('units', 'units', c.units.units);
+  inEra('techs', 'techs', c.techs.techs);
+  inEra('buildings', 'buildings', c.buildings.buildings);
+  inEra('resources', 'resources', c.resources.resources);
+  inEra('wonders', 'eraFaces', c.wonders.eraFaces);
+
+  const linked = new Set<string>();
+  c.techs.links.forEach((link, i) => {
+    link.techs.forEach((id, side) => {
+      const path = ['links', i, 'techs', side];
+      if (!techs.has(id)) issues.push({ file: 'techs', path, message: `no tech called "${id}"` });
+      else if (linked.has(id)) issues.push({ file: 'techs', path, message: `"${id}" already has a link` });
+      linked.add(id);
+    });
+    const [a, b] = link.techs.map((id) => c.techs.techs.find((t) => t.id === id));
+    if (a && b && !areNeighbourFaces(a.face, b.face))
+      issues.push({ file: 'techs', path: ['links', i], message: `${a.face} and ${b.face} are not neighbouring faces` });
+  });
+  return issues;
+}

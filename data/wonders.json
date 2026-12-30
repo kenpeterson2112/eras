@@ -1,0 +1,9 @@
+{
+  "source": "Design doc: Main and minor wonders by era (decided). Wonder names are settled before stage 10.",
+  "eraFaces": [
+    { "era": "ancient", "main": "cultural", "minor": ["military", "economic", "logistical"] },
+    { "era": "classical", "main": "military", "minor": ["economic", "logistical", "cultural"] },
+    { "era": "medieval", "main": "economic", "minor": ["military", "logistical", "cultural"] },
+    { "era": "renaissance", "main": "logistical", "minor": ["military", "economic", "cultural"] }
+  ]
+}

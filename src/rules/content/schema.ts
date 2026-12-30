@@ -1,0 +1,165 @@
+import { z } from 'zod';
+
+// The shape of every file in data/. Objects are strict, so a misspelt field
+// name is an error rather than a number that silently does nothing.
+
+const id = z.string().regex(/^[a-z][a-z0-9-]*$/, 'use lower case letters, digits and dashes');
+const text = z.string().min(1);
+const whole = z.int().nonnegative();
+const positive = z.int().positive();
+const share = z.number().min(0).max(1);
+const color = z.string().regex(/^#[0-9a-f]{6}$/, 'use a colour like #38c2d6');
+
+export const FACES = ['economic', 'military', 'logistical', 'cultural'] as const;
+const face = z.enum(FACES);
+const unlock = z.strictObject({ face, level: z.int().min(1).max(5) });
+
+const era = z.strictObject({ id, name: text, veteranLevel: positive });
+
+const terrain = z.strictObject({
+  id,
+  name: text,
+  kind: z.enum(['land', 'water']),
+  food: whole,
+  wood: whole,
+  ore: whole,
+  moves: positive,
+  stack: positive,
+  note: text.optional(),
+});
+
+const unitKind = z.enum(['civilian', 'scout', 'melee', 'ranged', 'mounted', 'siege', 'ship']);
+const unit = z.strictObject({
+  id,
+  name: text,
+  era: id,
+  kind: unitKind,
+  domain: z.enum(['land', 'sea']),
+  attack: whole.nullable(),
+  defense: whole.nullable(),
+  moves: positive,
+  sight: positive,
+  range: positive.optional(),
+  carries: positive.optional(),
+  coastOnly: z.boolean().optional(),
+  moveOrAttack: z.boolean().optional(),
+  ignoresRivers: z.boolean().optional(),
+  cannotBeAttacked: z.boolean().optional(),
+  doubleDefenseAgainst: unitKind.optional(),
+  unlock: unlock.optional(),
+  note: text.optional(),
+});
+
+const tech = z.strictObject({
+  id,
+  name: text,
+  era: id,
+  face,
+  level: z.int().min(1).max(5),
+  beakers: positive,
+  buff: text,
+  keystone: z.boolean().optional(),
+  note: text.optional(),
+});
+const techLink = z.strictObject({ techs: z.tuple([id, id]), bonus: text });
+
+const building = z.strictObject({
+  id,
+  name: text,
+  era: id,
+  line: z.enum(['food', 'production', 'research', 'power', 'defense', 'amenities', 'tile', 'specialty']),
+  effect: text,
+  needs: z.enum(['coast', 'river', 'forest']).optional(),
+  limit: z.enum(['one-per-civ']).optional(),
+  note: text.optional(),
+});
+
+const resource = z.strictObject({
+  id,
+  name: text,
+  kind: z.enum(['bonus', 'strategic', 'luxury']),
+  boosts: z.enum(['food', 'wood', 'ore']).nullable(),
+  era: id,
+  note: text.optional(),
+});
+
+const area = z.enum(['science', 'war', 'construction', 'exploration', 'diplomacy', 'trade']);
+const leader = z.strictObject({
+  id,
+  name: text,
+  realm: text,
+  capital: text,
+  color,
+  specialty: z.array(area).min(1),
+  weakSpot: area,
+  why: text,
+});
+
+const government = z.strictObject({ id, name: text, unlock: unlock.nullable(), strength: text, cost: text });
+const wonderFaces = z.strictObject({ era: id, main: face, minor: z.array(face) });
+const puzzle = z.strictObject({ id, name: text, win: text, loss: text });
+
+const rules = z.strictObject({
+  movement: z.strictObject({
+    source: text,
+    riverCrossing: whole,
+    road: z.number().positive(),
+    enemyNeighbourEndsMove: z.boolean(),
+  }),
+  stacking: z.strictObject({ source: text, fort: positive, city: positive, homeWaters: positive }),
+  sight: z.strictObject({ source: text, highGroundBonus: whole }),
+  combat: z.strictObject({
+    source: text,
+    hitPoints: positive,
+    healInOpen: whole,
+    healFortified: whole,
+    healInCity: whole,
+    archerShotMaxShare: share,
+    archerDefenseFortifiedInCity: whole,
+  }),
+  upgrades: z.strictObject({ source: text, queuedShareOfDifference: share, goldPerShield: positive }),
+  cities: z.strictObject({
+    source: text,
+    radius: positive,
+    buildSlotSizes: z.array(positive).min(1),
+    sizeCapWithoutAqueduct: positive,
+  }),
+  research: z.strictObject({
+    source: text,
+    eraExitLevelOnEveryFace: positive,
+    eraExitBeakerShare: share,
+    catchUpPerDiscovery: share,
+    catchUpCap: share,
+    catchUpCapWithLibrary: share,
+    catchUpCapWithGreatLibrary: share,
+  }),
+  interventions: z.strictObject({ source: text, chargeCap: positive }),
+});
+
+/** One schema per file in data/, by file name without .json. */
+export const FILES = {
+  eras: z.strictObject({ source: text, eras: z.array(era).min(1) }),
+  terrain: z.strictObject({ source: text, terrain: z.array(terrain).min(1) }),
+  units: z.strictObject({ source: text, units: z.array(unit).min(1) }),
+  techs: z.strictObject({ source: text, techs: z.array(tech).min(1), links: z.array(techLink) }),
+  buildings: z.strictObject({ source: text, buildings: z.array(building).min(1) }),
+  resources: z.strictObject({ source: text, resources: z.array(resource).min(1) }),
+  leaders: z.strictObject({ source: text, leaders: z.array(leader).min(1) }),
+  governments: z.strictObject({ source: text, governments: z.array(government).min(1) }),
+  wonders: z.strictObject({ source: text, eraFaces: z.array(wonderFaces).min(1) }),
+  puzzles: z.strictObject({ source: text, puzzles: z.array(puzzle).min(1) }),
+  rules,
+};
+
+export type FileName = keyof typeof FILES;
+export type ContentFiles = { [K in FileName]: z.infer<(typeof FILES)[K]> };
+
+export type Face = (typeof FACES)[number];
+export type Era = z.infer<typeof era>;
+export type Terrain = z.infer<typeof terrain>;
+export type UnitType = z.infer<typeof unit>;
+export type Tech = z.infer<typeof tech>;
+export type Building = z.infer<typeof building>;
+export type Resource = z.infer<typeof resource>;
+export type Leader = z.infer<typeof leader>;
+export type Rules = z.infer<typeof rules>;

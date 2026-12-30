@@ -1,0 +1,9 @@
+{
+  "source": "Design doc: Puzzle types (proposal)",
+  "puzzles": [
+    { "id": "building", "name": "Engineering puzzle", "win": "Finishes this turn, or costs less", "loss": "Workers stalled for a turn" },
+    { "id": "research", "name": "Logic puzzle", "win": "Research jumps ahead", "loss": "No progress this turn" },
+    { "id": "battle", "name": "Tactics board", "win": "The battle swings your way, fewer losses", "loss": "A unit is wounded" },
+    { "id": "diplomacy", "name": "Conversation tree", "win": "Better terms or a new ally", "loss": "The envoy leaves unhappy" }
+  ]
+}

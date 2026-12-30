@@ -1,0 +1,11 @@
+{
+  "source": "Design doc: Setting; Veterans",
+  "eras": [
+    { "id": "ancient", "name": "Ancient", "veteranLevel": 1 },
+    { "id": "classical", "name": "Classical", "veteranLevel": 2 },
+    { "id": "medieval", "name": "Medieval", "veteranLevel": 3 },
+    { "id": "renaissance", "name": "Renaissance", "veteranLevel": 4 },
+    { "id": "industrial", "name": "Industrial", "veteranLevel": 5 },
+    { "id": "modern", "name": "Modern", "veteranLevel": 6 }
+  ]
+}

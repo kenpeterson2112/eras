@@ -1,0 +1,91 @@
+/* Colours and windows from the New game and Map screen mockups. */
+:root {
+  color-scheme: dark;
+  --ink: #f4f6ff;
+  --mute: #c5cdf2;
+  --win1: #2f4fc4;
+  --win2: #121f78;
+  --edge: #e9edff;
+  --deep: #0b1240;
+  --crystal: #7ff0ff;
+  --gold: #f3cf6e;
+  --display: Cinzel, Georgia, serif;
+  --body: 'Nunito Sans Variable', system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: #160f2c;
+  color: var(--ink);
+  font: 16px/1.5 var(--body);
+  overflow: hidden;
+}
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.05;
+}
+:focus-visible {
+  outline: 3px solid var(--crystal);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.sunset {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+
+.title-screen {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  overflow: auto;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  text-align: center;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+.title-block {
+  align-self: center;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: min(100%, 420px);
+}
+.title-block h1 {
+  font-size: clamp(76px, 24vw, 150px);
+  text-shadow:
+    0 3px 0 #3b1530,
+    0 0 34px rgb(255 190 120 / 0.55);
+}
+.title-block p {
+  margin: 0;
+  font-size: 19px;
+  text-wrap: balance;
+  text-shadow: 0 1px 6px #3b1530;
+}
+.title-foot {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+}

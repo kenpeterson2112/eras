@@ -1,0 +1,12 @@
+{
+  "source": "Design doc: Ancient buildings (decided); Specialty buildings (decided)",
+  "buildings": [
+    { "id": "granary", "name": "Granary", "era": "ancient", "line": "food", "effect": "Keeps some food when the city grows" },
+    { "id": "workshop", "name": "Workshop", "era": "ancient", "line": "production", "effect": "More wood and ore; needed for unit upgrades" },
+    { "id": "scriptorium", "name": "Scriptorium", "era": "ancient", "line": "research", "effect": "More science" },
+    { "id": "palisade", "name": "Palisade", "era": "ancient", "line": "defense", "effect": "Extra defense for units in the city" },
+    { "id": "shrine", "name": "Shrine", "era": "ancient", "line": "amenities", "effect": "A small happiness boost" },
+    { "id": "harbour", "name": "Harbour", "era": "ancient", "line": "tile", "effect": "Food bonus on coastal water tiles only", "needs": "coast" },
+    { "id": "palace", "name": "Palace", "era": "ancient", "line": "specialty", "effect": "An extra wonder slot, some gold and less corruption", "limit": "one-per-civ" }
+  ]
+}
