@@ -42,6 +42,8 @@ Change any of these in `data/` if they are wrong.
 ## Decided while playing
 
 - Only scouts can enter mountains (Dec 30). Which units may enter a terrain is `onlyFor` in `terrain.json`.
+- Workers cannot enter mountains, so a mountain gives 3 ore at most early on. Engineers can improve them in a later era.
+- Idea for stage 7: place some strategic and luxury resources on mountains.
 - A start spot needs room around it that can be reached without crossing mountains.
 
 ## Rules by stage
