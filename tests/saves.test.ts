@@ -57,6 +57,9 @@ describe('saves', () => {
     expect(openRecord(SAVE_VERSION, start).ok).toBe(true);
     expect(openRecord(SAVE_VERSION + 1, start)).toMatchObject({ reason: expect.stringMatching(/newer version/) });
     expect(openRecord(0, start)).toMatchObject({ reason: expect.stringMatching(/older version/) });
+    const stage2 = { ...start, works: undefined, cities: [{ id: 90, civ: 1, name: 'Pella', tile: 5, size: 1 }] };
+    const upgraded = openRecord(1, stage2);
+    expect(upgraded).toMatchObject({ ok: true, state: { works: {}, cities: [{ name: 'Pella', wood: 0, buildings: ['palace'] }] } });
     const renamed = { ...start, units: [{ ...start.units[0], type: 'hoplites' }] };
     expect(openRecord(SAVE_VERSION, renamed)).toMatchObject({ reason: expect.stringMatching(/hoplites/) });
   });

@@ -14,10 +14,17 @@ export const FACES = ['economic', 'military', 'logistical', 'cultural'] as const
 const face = z.enum(FACES);
 const unlock = z.strictObject({ face, level: z.int().min(1).max(5) });
 
+/** What a city's citizens can be told to favour. */
+export const FOCUSES = ['balanced', 'food', 'wood', 'ore'] as const;
+
 /** Terrain the map maker places by name. */
 export const PLACED_TERRAIN = [
   'grassland', 'forest', 'hills', 'mountains', 'desert', 'marsh', 'shallows', 'sea', 'deep-sea', 'lake',
 ] as const;
+
+const cost = z.strictObject({ wood: whole, ore: whole });
+/** An amount of some of the three base resources. */
+const some = z.strictObject({ food: z.number().positive(), wood: z.number().positive(), ore: z.number().positive() }).partial();
 
 const era = z.strictObject({ id, name: text, veteranLevel: positive });
 
@@ -47,10 +54,14 @@ const unit = z.strictObject({
   defense: whole.nullable(),
   moves: positive,
   sight: positive,
+  cost,
+  /** Citizens who leave the city to become this unit. */
+  citizens: positive.optional(),
   range: positive.optional(),
   carries: positive.optional(),
   coastOnly: z.boolean().optional(),
   foundsCities: z.boolean().optional(),
+  improvesLand: z.boolean().optional(),
   moveOrAttack: z.boolean().optional(),
   ignoresRivers: z.boolean().optional(),
   cannotBeAttacked: z.boolean().optional(),
@@ -77,10 +88,34 @@ const building = z.strictObject({
   name: text,
   era: id,
   line: z.enum(['food', 'production', 'research', 'power', 'defense', 'amenities', 'tile', 'specialty']),
+  cost,
   effect: text,
+  /** The part of the game that gives this its use, while that is still to be built. */
+  waitsFor: text.optional(),
+  /** Shares taken off the food needed to grow, and of the food box a pantry holds. */
+  growthDiscount: share.optional(),
+  pantryShare: share.optional(),
+  /** Shares added to what the whole city makes. */
+  more: some.optional(),
+  /** Added to every tile of these terrains that the city works. */
+  tiles: z.strictObject({ on: z.array(id).min(1), adds: some }).optional(),
   needs: z.enum(['coast', 'river', 'forest']).optional(),
   limit: z.enum(['one-per-civ']).optional(),
   note: text.optional(),
+});
+
+const improvement = z.strictObject({
+  id,
+  name: text,
+  era: id,
+  /** Turns of work for a worker of the first level. */
+  work: positive,
+  /** The terrain it can be built on. Left out when any land will do. */
+  on: z.array(id).min(1).optional(),
+  road: z.boolean().optional(),
+  adds: some,
+  /** Added again while a worker stays to work it. */
+  workerAdds: some.optional(),
 });
 
 const resource = z.strictObject({
@@ -134,11 +169,36 @@ const rules = z.strictObject({
   cities: z.strictObject({
     source: text,
     radius: positive,
+    centreAtLeast: z.strictObject({ food: whole, wood: whole, ore: whole }),
     closestTogether: positive,
     cannotFoundOn: z.array(id),
     buildSlotSizes: z.array(positive).min(1),
     sizeCapWithoutAqueduct: positive,
   }),
+  growth: z.strictObject({
+    source: text,
+    eatsPerCitizen: positive,
+    firstBox: positive,
+    perSize: whole,
+    steepAboveSize: positive,
+    steepStep: whole,
+  }),
+  building: z.strictObject({
+    source: text,
+    store: positive,
+    storePerSize: whole,
+    mostPerTurn: positive,
+    mostPerTurnPerSize: whole,
+    longestQueue: positive,
+  }),
+  citizens: z.strictObject({
+    source: text,
+    focus: z.record(
+      z.enum(FOCUSES),
+      z.strictObject({ name: text, food: z.number(), wood: z.number(), ore: z.number(), spareFood: whole }),
+    ),
+  }),
+  workers: z.strictObject({ source: text, speedPerLevel: z.number().nonnegative(), levelsAt: z.array(positive) }),
   research: z.strictObject({
     source: text,
     eraExitLevelOnEveryFace: positive,
@@ -217,6 +277,7 @@ export const FILES = {
   units: z.strictObject({ source: text, units: z.array(unit).min(1) }),
   techs: z.strictObject({ source: text, techs: z.array(tech).min(1), links: z.array(techLink) }),
   buildings: z.strictObject({ source: text, buildings: z.array(building).min(1) }),
+  improvements: z.strictObject({ source: text, improvements: z.array(improvement).min(1) }),
   resources: z.strictObject({ source: text, resources: z.array(resource).min(1) }),
   leaders: z.strictObject({ source: text, leaders: z.array(leader).min(1) }),
   governments: z.strictObject({ source: text, governments: z.array(government).min(1) }),
@@ -237,6 +298,9 @@ export type UnitKind = z.infer<typeof unitKind>;
 export type UnitType = z.infer<typeof unit>;
 export type Tech = z.infer<typeof tech>;
 export type Building = z.infer<typeof building>;
+export type Improvement = z.infer<typeof improvement>;
+export type Focus = (typeof FOCUSES)[number];
+export type Cost = z.infer<typeof cost>;
 export type Resource = z.infer<typeof resource>;
 export type Leader = z.infer<typeof leader>;
 export type MapSize = (typeof SIZES)[number];

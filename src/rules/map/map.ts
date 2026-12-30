@@ -1,4 +1,4 @@
-import { content, terrainType } from '../content/index.ts';
+import { terrainType } from '../content/index.ts';
 import { directionTo } from './hex.ts';
 import type { Corner, Grid } from './hex.ts';
 
@@ -17,16 +17,4 @@ export const isLand = (map: GameMap, tile: number) => terrainType(map.terrain[ti
 export function riverBetween(map: GameMap, a: number, b: number): boolean {
   const d = directionTo(map, a, b);
   return d >= 0 && (map.riverEdges[a] & (1 << d)) !== 0;
-}
-
-export interface TileYield {
-  food: number;
-  wood: number;
-  ore: number;
-}
-
-/** What a tile gives when worked, before anything is built on it. */
-export function tileYield(map: GameMap, tile: number): TileYield {
-  const { food, wood, ore } = terrainType(map.terrain[tile]);
-  return { food: food + (map.riverEdges[tile] ? content.rules.yields.riverFood : 0), wood, ore };
 }

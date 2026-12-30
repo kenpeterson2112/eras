@@ -10,6 +10,7 @@ in `data/` but nothing uses them yet.
 - [x] Ancient units: `units.json`
 - [x] 28 Ancient techs and their seven links, from the tech tree draft: `techs.json`
 - [x] Ancient buildings and the Palace: `buildings.json`
+- [x] Farms, mines and roads: `improvements.json`
 - [x] Special resources: `resources.json`
 - [x] Ancient leaders: `leaders.json`
 - [x] Governments: `governments.json`
@@ -35,9 +36,28 @@ Change any of these in `data/` if they are wrong.
 - Founding a city needs a move left, and the settlers become the city.
 - City names after the capital are a list for each leader in `leaders.json`.
 - A move is planned from what the player can see. If something hidden is in the way, the unit stops short.
-- Until stage 6, rivals only found cities with the settlers they start with.
+- Until stage 6, rivals only settle, up to four cities, and put up buildings. They do not use workers yet.
 - Classical and Medieval cities are drawn once a civ reaches those eras. Later eras use the Medieval look for now.
-- A unit's production cost is left out until stage 3, when costs become a mix of resources.
+
+### Cities and workers
+
+- Costs of units and buildings, in wood and ore: `units.json` and `buildings.json`.
+- Settlers take one citizen from the city, which has to be size 2 or more.
+- A city's own tile always gives at least 2 food, 2 wood and 2 ore.
+- Each citizen eats 2 food. The food box gets steeper after size 8, for when Aqueducts arrive.
+- A city stores up to 30 wood and 30 ore, plus 5 of each per size. Anything over that is lost until gold exists.
+- One project takes at most 5 wood and 5 ore a turn, plus 1 of each per size.
+- Citizens pick their own tiles: enough food first, then what the city is told to favour. The player can place any of them.
+- A Granary's pantry fills with food the box has no room for, and is eaten before the box when food runs short.
+- A Workshop adds a quarter to wood and ore. A Harbour adds 1 food to each coast tile worked.
+- Farms go on grassland and plains (1 food, 4 turns), mines on hills and desert (1 ore, 5 turns), roads on any land (2 turns).
+- A worker who stays on a finished farm or mine adds 1 more of the same.
+- Workers level up after 3, 8 and 16 jobs, and each level works a quarter faster. Workers on one tile add up.
+- Unfinished work stays on the tile. Workers cannot build on another realm's land.
+- Cities count as having a road.
+- A first city starts with the Palace.
+- Everything in the Ancient list can be built from the start, until stage 5 brings research.
+- Left for later: clearing forest, selling extra stock, sending food between cities.
 
 ## Decided while playing
 
@@ -50,7 +70,7 @@ Change any of these in `data/` if they are wrong.
 
 - [x] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
 - [x] Stage 2: moving, zone of control, founding cities, end turn, saves
-- [ ] Stage 3: yields, growth, build slots, workers
+- [x] Stage 3: yields, growth, build slots, workers
 - [ ] Stage 4: battles, archers, fortifying, veterans, upgrades, barbarians, huts
 - [ ] Stage 5: research, links, level 3 unlocks, leaving an era, catch-up
 - [ ] Stage 6: computer rivals and the simulation

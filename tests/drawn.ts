@@ -14,7 +14,7 @@ export function drawn(...rows: string[]): GameMap {
 /** A game of two civs on a drawn map, the player first. */
 export function gameOn(map: GameMap, units: Unit[], cities: City[] = []): GameState {
   const state: GameState = {
-    setup: defaultSetup('drawn'), turn: 1, active: 0, nextId: 1000, map, units, cities, history: [],
+    setup: defaultSetup('drawn'), turn: 1, active: 0, nextId: 1000, map, units, cities, works: {}, history: [],
     civs: ['hatshepsut', 'alexander'].map((leader, id) => ({ id, leader, realm: leader, era: 'ancient', explored: [] })),
   };
   for (const civ of state.civs) civ.explored = visibleTiles(state, civ.id);
@@ -23,6 +23,8 @@ export function gameOn(map: GameMap, units: Unit[], cities: City[] = []): GameSt
 
 let nextId = 0;
 export const unit = (type: string, tile: number, civ = 0): Unit => ({
-  id: nextId++, civ, type, tile, movesLeft: unitType(type).moves, hitPoints: 10,
+  id: nextId++, civ, type, tile, movesLeft: unitType(type).moves, hitPoints: 10, experience: 0,
 });
-export const city = (tile: number, civ = 0): City => ({ id: nextId++, civ, name: 'Thebes', tile, size: 1 });
+export const city = (tile: number, civ = 0): City => ({ id: nextId++, civ, name: 'Thebes', tile, size: 1,
+  food: 0, pantry: 0, wood: 0, ore: 0, focus: 'balanced', pins: [], buildings: [], projects: [],
+});

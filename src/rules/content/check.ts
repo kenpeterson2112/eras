@@ -52,6 +52,7 @@ function checkReferences(c: ContentFiles): Issue[] {
   const units = unique('units', 'units', c.units.units);
   const techs = unique('techs', 'techs', c.techs.techs);
   unique('buildings', 'buildings', c.buildings.buildings);
+  unique('improvements', 'improvements', c.improvements.improvements);
   unique('resources', 'resources', c.resources.resources);
   const leaders = unique('leaders', 'leaders', c.leaders.leaders);
   unique('governments', 'governments', c.governments.governments);
@@ -64,6 +65,7 @@ function checkReferences(c: ContentFiles): Issue[] {
   inEra('units', 'units', c.units.units);
   inEra('techs', 'techs', c.techs.techs);
   inEra('buildings', 'buildings', c.buildings.buildings);
+  inEra('improvements', 'improvements', c.improvements.improvements);
   inEra('resources', 'resources', c.resources.resources);
   inEra('wonders', 'eraFaces', c.wonders.eraFaces);
 
@@ -89,10 +91,13 @@ function checkReferences(c: ContentFiles): Issue[] {
     if (!terrain.has(id))
       issues.push({ file: 'map', path: ['starts', 'tileValue', id], message: `no terrain called "${id}"` });
 
-  c.rules.cities.cannotFoundOn.forEach((id, i) => {
-    if (!terrain.has(id))
-      issues.push({ file: 'rules', path: ['cities', 'cannotFoundOn', i], message: `no terrain called "${id}"` });
-  });
+  const isTerrain = (file: FileName, path: (string | number)[], ids: string[] = []) =>
+    ids.forEach((id, i) => {
+      if (!terrain.has(id)) issues.push({ file, path: [...path, i], message: `no terrain called "${id}"` });
+    });
+  c.buildings.buildings.forEach((b, i) => isTerrain('buildings', ['buildings', i, 'tiles', 'on'], b.tiles?.on));
+  c.improvements.improvements.forEach((m, i) => isTerrain('improvements', ['improvements', i, 'on'], m.on));
+  isTerrain('rules', ['cities', 'cannotFoundOn'], c.rules.cities.cannotFoundOn);
 
   const openings = unique('setup', 'openings', c.setup.openings);
   const { defaults } = c.setup;

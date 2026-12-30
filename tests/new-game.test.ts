@@ -112,7 +112,7 @@ describe('borders and stacks', () => {
 
 describe('movement range', () => {
   const range = (map: GameMap, mover: Unit, others: Unit[] = [], cities: City[] = []) =>
-    reachable({ map, cities, units: [mover, ...others] }, mover);
+    reachable({ map, cities, units: [mover, ...others], works: {} }, mover);
 
   it('covers as many open tiles as a unit has moves', () => {
     expect(range(open(), unit('warriors', CENTRE)).size).toBe(6);
@@ -161,7 +161,7 @@ describe('movement range', () => {
   it('says nothing about tiles the player has not seen', () => {
     const scout = unit('scout', CENTRE);
     const fog = open().terrain.map((_, tile) => (tile === CENTRE + 1 ? 'unseen' : 'explored') as Fog);
-    const tiles = reachable({ map: open(), cities: [], units: [scout], fog }, scout);
+    const tiles = reachable({ map: open(), cities: [], units: [scout], works: {}, fog }, scout);
     expect(tiles.has(CENTRE + 1)).toBe(false);
     expect(tiles.has(CENTRE - 1)).toBe(true);
   });

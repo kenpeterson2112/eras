@@ -37,7 +37,16 @@ g=mix(g,vec3(.86,.91,.98),snow);
 g=mix(paint(.90,.82,.60)*(.88+.2*n3),g,smoothstep(.03,.1,h+(n2-.5)*.05));
 g=mix(g,mix(paint(.72,.70,.48),paint(.10,.25,.30),smoothstep(-.1,-1.1,h)),smoothstep(.03,-.05,h));
 vec2 hex=hexOf(p),at=p-hexCentre(hex);float edge=hexEdge(at);
-float town=tileAt(hex).b*smoothstep(.86,.55,length(at)+(n2-.5)*.25);
+vec4 spot=tileAt(hex);float built=mod(spot.a,4.);
+if(built>.5&&built<1.5){vec2 c=at*1.7+vec2(.35,.1),plot=floor(c),in_=abs(fract(c)-.5);float pick=hash21(plot+hex*3.1);
+float row=.5+.5*sin((pick>.5?at.x:at.y)*62.);vec3 crop=mix(paint(.42,.56,.18),paint(.86,.70,.28),step(.45,fract(pick*7.)));
+crop=mix(paint(.42,.30,.17),crop,.35+.65*row)*(.85+.3*n3);
+g=mix(g,crop,smoothstep(.95,.88,edge)*smoothstep(.47,.43,max(in_.x,in_.y))*smoothstep(.05,.1,h));}
+else if(built>1.5)g=mix(g,paint(.45,.34,.26)*(.7+.6*n3),smoothstep(.75,.35,length(at)+(n2-.5)*.4)*.85);
+if(spot.a>3.5){vec2 steps[6]=vec2[6](vec2(1,0),vec2(0,1),vec2(-1,1),vec2(-1,0),vec2(0,-1),vec2(1,-1));float away=length(at);
+for(int i=0;i<6;i++){if(tileAt(hex+steps[i]).a<3.5)continue;float t=float(i)*1.0471976;vec2 d=vec2(cos(t),sin(t));away=min(away,length(at-d*clamp(dot(at,d),0.,.8661)));}
+g=mix(g,paint(.70,.57,.39)*(.8+.35*n3),smoothstep(.12,.075,away+(n2-.5)*.05)*smoothstep(-.02,.04,h));}
+float town=spot.b*smoothstep(.86,.55,length(at)+(n2-.5)*.25);
 g=mix(g,paint(.62,.51,.36)*(.85+.3*n3),town*.85*smoothstep(.04,.1,h));
 g*=1.-.3*smoothstep(.5,.68,fbm(p*.07+vec2(uTime*.012,uTime*.005)));
 vec2 fog=fogAt(p);g=fogged(g,fog);gGlow=vec3(.003,.004,.01)*(1.-fog.x);

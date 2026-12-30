@@ -1,3 +1,4 @@
+import { buildable, whyNotBuild } from '../rules/cities/build.ts';
 import { whyNotFound } from '../rules/cities/found.ts';
 import { applyCommand } from '../rules/commands.ts';
 import type { Command, GameEvent } from '../rules/commands.ts';
@@ -5,7 +6,7 @@ import { unitType } from '../rules/content/index.ts';
 import { distance } from '../rules/map/hex.ts';
 import { playerView } from '../rules/sight.ts';
 import type { PlayerView } from '../rules/sight.ts';
-import type { GameState } from '../rules/state.ts';
+import type { City, GameState, Item } from '../rules/state.ts';
 import { reachable } from '../rules/units/movement.ts';
 
 /** What a computer rival does next, from only what it can see. It settles as soon as it can, then waits. */
@@ -19,7 +20,29 @@ export function rivalCommand(view: PlayerView): Command {
     for (const tile of reachable(view, settler).keys()) if (room(tile) > room(to)) to = tile;
     if (to !== settler.tile) return { type: 'move', unit: settler.id, to };
   }
+  for (const city of view.cities)
+    if (city.civ === view.civ && !city.projects.length) {
+      const item = rivalBuild(view, city);
+      if (item) return { type: 'build', city: city.id, item };
+    }
   return { type: 'end-turn' };
+}
+
+/** Cities a rival is content with for now. */
+const ENOUGH_CITIES = 4;
+
+/** Settlers until the realm is big enough, then one of each building. */
+function rivalBuild(view: PlayerView, city: City): Item | undefined {
+  const cities = view.cities.filter((other) => other.civ === view.civ);
+  const settling =
+    view.units.filter((unit) => unit.civ === view.civ && unitType(unit.type).foundsCities).length +
+    cities.flatMap((other) => other.projects).filter((p) => p.kind === 'unit' && unitType(p.id).foundsCities).length;
+  const items = buildable(view, city).filter((item) => whyNotBuild(view, city, item) === null);
+  return (
+    (cities.length + settling < ENOUGH_CITIES
+      ? items.find((item) => item.kind === 'unit' && unitType(item.id).foundsCities)
+      : undefined) ?? items.find((item) => item.kind === 'building')
+  );
 }
 
 /** Plays every rival in turn until it is this civ's go again. */

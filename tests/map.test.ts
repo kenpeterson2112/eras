@@ -6,7 +6,8 @@ import {
 } from '../src/rules/map/hex.ts';
 import { makeMap } from '../src/rules/map/make-map.ts';
 import type { MapOptions } from '../src/rules/map/make-map.ts';
-import { isLand, riverBetween, tileYield } from '../src/rules/map/map.ts';
+import { tileYield } from '../src/rules/cities/yields.ts';
+import { isLand, riverBetween } from '../src/rules/map/map.ts';
 import { pickStarts } from '../src/rules/map/starts.ts';
 
 const grid = { columns: 9, rows: 8 };
@@ -114,7 +115,7 @@ describe('the map maker', () => {
     const map = makeMap(large);
     const wet = map.terrain.findIndex((t, i) => t === 'grassland' && map.riverEdges[i]);
     const dry = map.terrain.findIndex((t, i) => t === 'grassland' && !map.riverEdges[i]);
-    expect(tileYield(map, wet)).toEqual({ food: 3, wood: 0, ore: 0 });
-    expect(tileYield(map, dry)).toEqual({ food: 2, wood: 0, ore: 0 });
+    expect(tileYield({ map, works: {}, units: [] }, wet)).toEqual({ food: 3, wood: 0, ore: 0 });
+    expect(tileYield({ map, works: {}, units: [] }, dry)).toEqual({ food: 2, wood: 0, ore: 0 });
   });
 });

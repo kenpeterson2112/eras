@@ -65,6 +65,21 @@ const scout = (civ: string): Part[] => [
   [box(0.045, 0.045, 0.06), '#7c5a38', place(0.2, 0.1, 0.29)],
   ...[-1, 1].flatMap((s) => [0.15, 0.25].map((z): Part => [box(0.014, 0.06, 0.014), '#7c5a38', place(0.2 + s * 0.017, 0, z)])),
 ];
+const workers = (civ: string): Part[] => [
+  ...person(0.13, 0.08, 0.3, civ, [
+    // A pick over the shoulder.
+    [cylinder(0.009, 0.009, 0.26, 5), WOOD, place(0.085, 0.13, 0.03)],
+    [box(0.17, 0.022, 0.022), BRONZE, place(0.085, 0.38, 0.03)],
+  ]),
+  ...person(-0.15, -0.04, -0.4, '#a5794a', [
+    [cylinder(0.008, 0.008, 0.3, 5), WOOD, place(0.085, 0.04, 0.03)],
+    [box(0.06, 0.07, 0.014), BRONZE, place(0.085, 0, 0.03)],
+  ]),
+  // A basket of stones.
+  [cylinder(0.075, 0.055, 0.08, 9), '#9a6b3c', place(0.02, 0, 0.27)],
+  [ball(0.04), '#8a8178', place(0.0, 0.085, 0.27)],
+  [ball(0.034), '#9c9389', place(0.045, 0.085, 0.29)],
+];
 const galley = (civ: string): Part[] => [
   [new CylinderGeometry(0.17, 0.09, 0.17, 10).scale(1, 1, 3.1).translate(0, 0.05, 0), '#7a4b2a'],
   [box(0.05, 0.24, 0.05), '#7a4b2a', place(0, 0.1, 0.5)],
@@ -81,7 +96,7 @@ const galley = (civ: string): Part[] => [
 /** Soldiers with spears, for units that have no model of their own yet. */
 const troop = (civ: string): Part[] => [[0, 0.16], [-0.22, -0.06], [0.22, -0.06]].flatMap(([x, z]) => person(x, z, 0, civ, spear));
 
-const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, galley };
+const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley };
 
 const built = new Map<string, BufferGeometry>();
 

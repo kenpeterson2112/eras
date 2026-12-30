@@ -54,7 +54,7 @@ vec2 fogAt(vec2 p){vec2 f=texture2D(uFog,(p-uOrigin)/uExtent).rg;return vec2(smo
 float risen(vec2 p){return smoothstep(.3,.7,texture2D(uFog,(p-uOrigin)/uExtent).r);}
 vec3 fogged(vec3 c,vec2 f){vec3 dim=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.5)*vec3(.3,.33,.42);return mix(dim,c,f.y)*f.x;}`;
 
-/** What is on each tile: owner, whether it is in reach, and whether it holds a city. */
+/** What is on each tile: owner, whether it is in reach, whether it holds a city, and what workers built there. */
 export const TILES = /* glsl */ `
 uniform sampler2D uTiles;uniform vec2 uTileGrid;
 vec2 hexOf(vec2 p){float r=p.y/1.5,q=p.x/1.7320508-r*.5;vec3 c=vec3(q,-q-r,r),R=floor(c+.5),d=abs(R-c);if(d.x>d.y&&d.x>d.z)R.x=-R.y-R.z;else if(d.y<=d.z)R.z=-R.x-R.y;return R.xz;}
@@ -98,7 +98,11 @@ export function extend<M extends Material>(
   return material;
 }
 
-/** Writes what each tile shows into textures: its owner, whether it is in reach, and its fog. */
+/** How each improvement is painted on the ground. A road adds 4. */
+const PAINTED: Record<string, number> = { farm: 1, mine: 2 };
+const ROAD = 4;
+
+/** Writes what each tile shows into textures: its owner, whether it is in reach, what is built there, and its fog. */
 export class TileTextures {
   private uniforms: Uniforms;
   private view?: PlayerView;
@@ -116,7 +120,12 @@ export class TileTextures {
 
     const tiles = new Uint8Array(tileCount(map) * 4);
     view.owners.forEach((owner, tile) => (tiles[tile * 4] = owner + 1));
-    for (const city of view.cities) tiles[city.tile * 4 + 2] = 1;
+    for (const city of view.cities) {
+      tiles[city.tile * 4 + 2] = 1;
+      tiles[city.tile * 4 + 3] = ROAD;
+    }
+    for (const [tile, { improvement, road }] of Object.entries(view.works))
+      tiles[Number(tile) * 4 + 3] = (PAINTED[improvement ?? ''] ?? 0) + (road ? ROAD : 0);
     uTiles.value.dispose();
     uTiles.value = new DataTexture(tiles, map.columns, map.rows, RGBAFormat, UnsignedByteType);
     uTiles.value.needsUpdate = true;

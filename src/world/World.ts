@@ -8,6 +8,7 @@ import { CameraRig } from './camera.ts';
 import { buildCities, buildingMaterial } from './cities.ts';
 import { buildGround, groundMaterial, groundShadow, heightTexture, riverGeometry } from './ground.ts';
 import { Labels } from './labels.ts';
+import type { TileNote } from './labels.ts';
 import { Landscape } from './landscape.ts';
 import { clamp, mix, smooth } from './maths.ts';
 import { makeUniforms, TileTextures } from './shared.ts';
@@ -15,6 +16,7 @@ import { Birds, clouds, Daylight, skyDome } from './sky.ts';
 import { plantMaterials, Trees } from './trees.ts';
 import { stacksIn, UnitFigures } from './units.ts';
 import { waterMaterial } from './water.ts';
+import { buildWorks } from './works.ts';
 
 /** What the world needs to know about a civ to draw it. */
 export interface CivLook {
@@ -61,7 +63,9 @@ export class World {
   /** Everything built from the map, rebuilt only when the map changes. */
   private terrain = new Group();
   private trees?: Trees;
-  private cities = new Group();
+  /** Cities and what workers have built, rebuilt with every view. */
+  private built = new Group();
+  private notes: TileNote[] = [];
   private selected = -1;
   private reach: number[] = [];
   private hour = 16.5;
@@ -121,10 +125,13 @@ export class World {
     this.tiles.show(view, land, colors);
     this.tiles.mark(this.selected, this.reach);
 
-    this.scene.remove(this.cities);
-    disposeInstances(this.cities);
-    this.cities = buildCities(view, civs.map((civ) => civ.era), land, this.buildings);
-    this.scene.add(this.cities);
+    this.scene.remove(this.built);
+    disposeInstances(this.built);
+    this.built = new Group().add(
+      buildCities(view, civs.map((civ) => civ.era), land, this.buildings),
+      buildWorks(view, land, this.buildings),
+    );
+    this.scene.add(this.built);
 
     this.showUnits();
     this.birds.circle(view.cities.filter((city) => view.fog[city.tile] === 'visible').map((city) => tileCentre(view.map, city.tile)));
@@ -150,6 +157,18 @@ export class World {
     this.selected = tile;
     this.reach = reach;
     this.tiles.mark(tile, reach);
+  }
+
+  /** Writes what tiles give onto the map, while the player looks inside a city. */
+  note(notes: TileNote[]) {
+    if (!notes.length && !this.notes.length) return;
+    this.notes = notes;
+    this.showUnits();
+  }
+
+  /** Keeps the middle of the picture clear of something covering the bottom of the screen. */
+  coverBottom(pixels: number) {
+    this.rig.cover(pixels, this.calm);
   }
 
   lookAt(tile: number, distance?: number, glide = true) {
@@ -197,7 +216,7 @@ export class World {
     if (!view || !land) return;
     const stacks = stacksIn({ ...view, units: view.units.filter((unit) => unit.id !== this.walking) });
     this.figures.show(view, stacks, colors, land);
-    this.labels.show(view, stacks, colors, land);
+    this.labels.show(view, stacks, colors, land, this.notes);
   }
 
   private buildTerrain(view: PlayerView, seed: string) {

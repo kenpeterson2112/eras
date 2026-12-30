@@ -1,0 +1,8 @@
+{
+  "source": "Design doc: Workers and engineers (farms, mines and dirt roads for a Laborer). Yields and turns are proposals",
+  "improvements": [
+    { "id": "farm", "name": "Farm", "era": "ancient", "work": 4, "on": ["grassland", "plains"], "adds": { "food": 1 }, "workerAdds": { "food": 1 } },
+    { "id": "mine", "name": "Mine", "era": "ancient", "work": 5, "on": ["hills", "desert"], "adds": { "ore": 1 }, "workerAdds": { "ore": 1 } },
+    { "id": "road", "name": "Road", "era": "ancient", "work": 2, "road": true, "adds": {} }
+  ]
+}

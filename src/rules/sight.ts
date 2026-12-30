@@ -31,7 +31,13 @@ export interface PlayerView {
   owners: number[];
   cities: City[];
   units: Unit[];
+  works: GameState['works'];
 }
+
+/** Another realm's city, without what goes on inside it. */
+const fromOutside = (city: City): City => ({
+  ...city, food: 0, pantry: 0, wood: 0, ore: 0, focus: 'balanced', pins: [], buildings: [], projects: [],
+});
 
 export function playerView(state: GameState, civ: number): PlayerView {
   const visible = visibleTiles(state, civ);
@@ -42,8 +48,9 @@ export function playerView(state: GameState, civ: number): PlayerView {
     civ,
     fog,
     owners: landOwners(state).map((owner, tile) => (fog[tile] === 'unseen' ? -1 : owner)),
-    cities: state.cities.filter((city) => fog[city.tile] !== 'unseen'),
+    cities: state.cities.filter((city) => fog[city.tile] !== 'unseen').map((city) => (city.civ === civ ? city : fromOutside(city))),
     units: state.units.filter((unit) => visible[unit.tile]),
+    works: Object.fromEntries(Object.entries(state.works).filter(([tile]) => fog[Number(tile)] !== 'unseen')),
   };
 }
 
@@ -57,5 +64,12 @@ export function mapPreview(map: GameMap): PlayerView {
     owners: new Array<number>(count).fill(-1),
     cities: [],
     units: [],
+    works: {},
   };
+}
+
+/** Adds everything in sight to what a civ knows. */
+export function lookAround(state: GameState, civ: number) {
+  const visible = visibleTiles(state, civ);
+  state.civs[civ].explored = state.civs[civ].explored.map((known, tile) => known || visible[tile]);
 }

@@ -1,17 +1,22 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { whyNotFound } from '../rules/cities/found.ts';
-import type { Command, GameEvent } from '../rules/commands.ts';
-import { content, leaderOf, unitType } from '../rules/content/index.ts';
+import { workable, workedTiles, yieldFor } from '../rules/cities/yields.ts';
+import type { Command } from '../rules/commands.ts';
+import { content, improvementType, leaderOf, unitType } from '../rules/content/index.ts';
 import type { GameMap } from '../rules/map/map.ts';
 import { mapPreview, playerView } from '../rules/sight.ts';
 import type { PlayerView } from '../rules/sight.ts';
-import type { Setup, Unit } from '../rules/state.ts';
+import type { City, Setup, Unit } from '../rules/state.ts';
 import { reachable } from '../rules/units/movement.ts';
+import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
+import type { TileNote } from '../world/labels.ts';
 import type { World } from '../world/World.ts';
+import { CityPanel } from './CityPanel.tsx';
 import { TilePanel } from './TilePanel.tsx';
 import { PLAYER } from './useGame.ts';
 import type { Playing } from './useGame.ts';
 import { ViewControls } from './ViewControls.tsx';
+import { count, describe } from './words.ts';
 import { WorldCanvas } from './WorldCanvas.tsx';
 
 interface Props {
@@ -35,11 +40,16 @@ interface Pick {
   unit?: number;
   /** The unit picked before this one, if it could move here. */
   mover?: number;
+  /** Looking inside the city on this tile. */
+  inside?: boolean;
 }
 
 const CLOSE = 13;
 const FAR = 58;
 const NONE: number[] = [];
+const NO_NOTES: TileNote[] = [];
+/** On screens narrower than this the city panel covers the bottom half, and the camera makes room. */
+const NARROW = 700;
 
 /** The player's capital, or their first unit, or the middle of the map. */
 function homeOf(view: PlayerView): { tile: number; distance: number } {
@@ -47,13 +57,6 @@ function homeOf(view: PlayerView): { tile: number; distance: number } {
   const mine = view.cities.find((city) => city.civ === civ)?.tile ?? view.units.find((unit) => unit.civ === civ)?.tile;
   if (mine !== undefined) return { tile: mine, distance: CLOSE };
   return { tile: Math.floor(map.rows / 2) * map.columns + Math.floor(map.columns / 2), distance: FAR };
-}
-
-function describe(events: GameEvent[], view: PlayerView): string | undefined {
-  for (const event of events) {
-    if (event.type === 'city-founded' && event.city.civ === view.civ) return `${event.city.name} is founded.`;
-    if (event.type === 'moved' && event.stopped) return 'Something was in the way, so the move stopped early.';
-  }
 }
 
 export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnother, onBegin }: Props) {
@@ -68,7 +71,9 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     [game],
   );
   const mine = view.units.filter((unit) => unit.civ === view.civ);
-  const waiting = mine.filter((unit) => unit.movesLeft > 0);
+  const waiting = mine.filter((unit) => unit.movesLeft > 0 && !unit.job);
+  const myCities = view.cities.filter((city) => city.civ === view.civ);
+  const idle = myCities.filter((city) => !city.projects.length);
 
   // A pick belongs to one game. A game opens with its first waiting unit picked.
   const pick: Pick =
@@ -77,20 +82,36 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
       : { map, playing: !!game, tile: waiting[0]?.tile ?? -1, unit: waiting[0]?.id };
   const unit = mine.find((u) => u.id === pick.unit);
   const tile = unit?.tile ?? pick.tile;
-  const reach = useMemo(() => (unit ? [...reachable(view, unit).keys()] : NONE), [view, unit]);
+  const city = pick.inside ? myCities.find((c) => c.tile === tile) : undefined;
+  const worked = useMemo(() => (city ? workedTiles(view, view.civ, view.owners).get(city.id)! : NONE), [view, city]);
+  const notes = useMemo(
+    () =>
+      city
+        ? workable(view, city, view.owners).map((at) => ({
+            tile: at, ...yieldFor(view, city, at), worked: worked.includes(at), pinned: city.pins.includes(at),
+          }))
+        : NO_NOTES,
+    [view, city, worked],
+  );
+  const reach = useMemo(() => (unit ? [...reachable(view, unit).keys()] : worked), [view, unit, worked]);
   const mover = mine.find((u) => u.id === pick.mover);
 
   const choose = (to: Omit<Pick, 'map' | 'playing'>) => setPicked({ map, playing: !!game, ...to });
+  const enter = (next: City) => choose({ tile: next.tile, inside: true });
   const chooseUnit = (next: Unit) => choose({ tile: next.tile, unit: next.id });
   const move = (id: number, to: number) => {
     choose({ tile: to, unit: id });
     send({ type: 'move', unit: id, to });
   };
   const onPick = (at: number) => {
+    if (city && notes.some((note) => note.tile === at)) return send({ type: 'pin', city: city.id, tile: at });
     const own = mine.filter((u) => u.tile === at);
+    const home = myCities.find((c) => c.tile === at);
     const inReach = unit !== undefined && reach.includes(at);
     // A tap on open ground moves there. A tap on your own units means them, and the panel offers the move.
     if (inReach && !own.length) move(unit.id, at);
+    // A city with nobody in it opens at once. Otherwise the panel offers both.
+    else if (home && !own.length) enter(home);
     else choose({ tile: at, unit: (own.find((u) => u.movesLeft > 0) ?? own[0])?.id, mover: inReach ? unit.id : undefined });
   };
 
@@ -99,11 +120,30 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const key = playing?.id ?? map;
   if (opened.current?.key !== key) opened.current = { key, at: homeOf(view) };
 
+  // Looking inside a city brings all its land into the part of the screen that is left.
+  const dock = useRef<HTMLElement>(null);
+  const cityTile = city?.tile;
+  useEffect(() => {
+    const fit = () => {
+      const narrow = window.innerWidth < NARROW;
+      world.current?.coverBottom(cityTile !== undefined && narrow ? (dock.current?.offsetHeight ?? 0) : 0);
+      if (cityTile !== undefined) world.current?.lookAt(cityTile, narrow ? 19 : 15);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [cityTile]);
+
   const era = game && content.eras.find((e) => e.id === game.civs[PLAYER].era);
   const nextUnit = waiting[(waiting.findIndex((u) => u.id === unit?.id) + 1) % waiting.length];
   const founder = unit && unitType(unit.type).foundsCities ? unit : undefined;
   const cannotFound = founder && whyNotFound(view, founder);
-  const message = playing?.refused ?? (playing && describe(playing.events, view));
+  const jobs =
+    unit && unitType(unit.type).improvesLand && !unit.job
+      ? content.improvements.filter(({ id }) => whyNotImprove(view, unit, id) === null)
+      : [];
+  const farmhand = unit && unitType(unit.type).improvesLand && view.works[unit.tile]?.improvement;
+  const messages = playing?.refused ? [playing.refused] : playing ? describe(playing.events, view) : [];
   const walk = playing?.events.find((event) => event.type === 'moved');
 
   return (
@@ -114,6 +154,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         seed={setup.seed}
         selected={tile}
         reach={reach}
+        notes={notes}
         walk={walk}
         start={opened.current.at}
         worldRef={world}
@@ -139,15 +180,26 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         }}
       />
       <div className="messages" role="status">
-        {message && (
-          <p key={`${game?.history.length} ${message}`} className="toast">
+        {messages.map((message, i) => (
+          <p key={`${game?.history.length} ${i} ${message}`} className="toast">
             {message}
           </p>
-        )}
+        ))}
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
-      <footer className="dock">
-        {tile >= 0 && (
+      <footer className="dock" ref={dock}>
+        {city && (
+          <CityPanel
+            key={city.id}
+            view={view}
+            city={city}
+            worked={worked}
+            send={send}
+            onClose={() => choose({ tile: -1 })}
+            onNext={myCities.length > 1 ? () => enter(myCities[(myCities.indexOf(city) + 1) % myCities.length]) : undefined}
+          />
+        )}
+        {!city && tile >= 0 && (
           <TilePanel
             view={view}
             civs={game?.civs ?? []}
@@ -161,11 +213,28 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 type="button"
                 className="button go"
                 onClick={() => {
-                  choose({ tile: founder.tile });
+                  choose({ tile: founder.tile, inside: true });
                   send({ type: 'found-city', unit: founder.id });
                 }}
               >
                 Found a city
+              </button>
+            )}
+            {unit &&
+              jobs.map(({ id, name }) => (
+                <button key={id} type="button" className="button" onClick={() => send({ type: 'improve', unit: unit.id, improvement: id })}>
+                  {name}
+                  <small>{count(turnsToImprove(view.works, unit, id), 'turn')}</small>
+                </button>
+              ))}
+            {unit && !unit.job && !founder && (
+              <button type="button" className="button" onClick={() => send({ type: 'stay', unit: unit.id })}>
+                {farmhand ? `Work the ${improvementType(farmhand).name.toLowerCase()}` : 'Stay here'}
+              </button>
+            )}
+            {myCities.some((c) => c.tile === tile) && (
+              <button type="button" className="button" onClick={() => choose({ tile, inside: true })}>
+                Look inside
               </button>
             )}
             {mover && (
@@ -176,7 +245,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             {cannotFound && <p className="hint">{cannotFound}</p>}
           </TilePanel>
         )}
-        {game ? (
+        {city ? null : game ? (
           <div className="dock-buttons">
             {nextUnit && (
               <button
@@ -189,6 +258,12 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
               >
                 Next unit
                 <small>{waiting.length} can move</small>
+              </button>
+            )}
+            {!nextUnit && idle.length > 0 && (
+              <button type="button" className="button" onClick={() => enter(idle[0])}>
+                Choose a build
+                <small>{idle.length === 1 ? `${idle[0].name} is idle` : `${idle.length} cities are idle`}</small>
               </button>
             )}
             <button
