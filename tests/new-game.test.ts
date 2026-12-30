@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { landOwners } from '../src/rules/cities/land.ts';
-import { unitType } from '../src/rules/content/index.ts';
-import { distance, tilesWithin } from '../src/rules/map/hex.ts';
+import { content, unitType } from '../src/rules/content/index.ts';
+import { distance, neighbours, tilesWithin } from '../src/rules/map/hex.ts';
 import type { GameMap } from '../src/rules/map/map.ts';
 import { defaultSetup, newGame } from '../src/rules/new-game.ts';
 import { playerView, visibleTiles } from '../src/rules/sight.ts';
@@ -48,6 +48,21 @@ describe('a new game', () => {
       const stack = game.units.filter((o) => o.tile === u.tile);
       expect(stack.every((o) => o.civ === u.civ)).toBe(true);
       expect(stack.length).toBeLessThanOrEqual(stackLimit(game, u.tile, u.civ));
+    }
+  });
+});
+
+describe('start spots', () => {
+  it('leave every civ room to settle without crossing mountains', () => {
+    const settlers = unitType('settlers');
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map, units, civs } = newGame({ ...defaultSetup(String(seed)), size: 'small' });
+      expect(civs).toHaveLength(4);
+      for (const { tile } of units.filter((u) => u.type === 'settlers')) {
+        const ground = new Set([tile]);
+        for (const at of ground) for (const n of neighbours(map, at)) if (canStandOn(map, settlers, n)) ground.add(n);
+        expect(ground.size).toBeGreaterThanOrEqual(content.map.starts.smallestLandmass);
+      }
     }
   });
 });
@@ -149,6 +164,13 @@ describe('movement range', () => {
     const tiles = reachable({ map: open(), cities: [], units: [scout], fog }, scout);
     expect(tiles.has(CENTRE + 1)).toBe(false);
     expect(tiles.has(CENTRE - 1)).toBe(true);
+  });
+
+  it('lets only scouts into mountains', () => {
+    const map = drawn('ggggggg', 'ggggggg', 'gggmggg', 'ggggggg', 'ggggggg');
+    const types = content.units.filter((u) => u.domain === 'land');
+    const allowed = types.filter((u) => range(map, unit(u.id, CENTRE - 1)).has(CENTRE)).map((u) => u.id);
+    expect(allowed).toEqual(['scout']);
   });
 
   it('keeps out of foreign cities', () => {

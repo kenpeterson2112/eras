@@ -13,6 +13,8 @@ type Board = Pick<GameState, 'map' | 'cities' | 'units'> & { fog?: Fog[] };
 
 /** Whether this kind of unit can be on a tile at all. */
 export function canStandOn(map: GameMap, type: UnitType, tile: number, known = (_tile: number) => true): boolean {
+  const { onlyFor } = terrainType(map.terrain[tile]);
+  if (onlyFor && !onlyFor.includes(type.kind)) return false;
   if (type.domain === 'land') return isLand(map, tile);
   return !isLand(map, tile) && (!type.coastOnly || neighbours(map, tile).some((n) => known(n) && isLand(map, n)));
 }

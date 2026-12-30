@@ -57,6 +57,7 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
         {list([
           city && `Size ${city.size}`,
           city && place,
+          terrain.onlyFor && `Open to ${terrain.onlyFor.join(' and ')} units only`,
           owner >= 0 && `Held by ${realm(owner)}`,
           view.fog[tile] === 'explored' && 'out of sight',
         ])}
