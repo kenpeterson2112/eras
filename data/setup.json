@@ -1,5 +1,5 @@
 {
-  "source": "New game mockup (defaults); Design doc: First-age units (settlers opening, decided). The other openings are proposals",
+  "source": "New game mockup (defaults); Design doc: First-age units (settlers opening, decided). The head start opening is a proposal",
   "defaults": {
     "size": "large",
     "shape": "islands",
@@ -17,16 +17,6 @@
       "city": false,
       "onStart": ["settlers", "scout"],
       "nearby": [],
-      "ships": [],
-      "scouted": 0
-    },
-    {
-      "id": "three-families",
-      "name": "Three families",
-      "about": "Three settlers and a scout, to found three cities from the start.",
-      "city": false,
-      "onStart": ["settlers", "scout"],
-      "nearby": [["settlers"], ["settlers"]],
       "ships": [],
       "scouted": 0
     },

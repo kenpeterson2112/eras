@@ -29,8 +29,8 @@ Change any of these in `data/` if they are wrong.
 - Rivers run along tile edges, about one for every 40 land tiles. Their numbers are in `map.json`.
 - The map maker does not place plains or tundra, because Map forge does not either.
 - A unit that has not moved can always step onto a tile beside it, whatever the cost.
-- "First settlers", the doc's own opening, is the default. "Head start" (a small capital and a few units) and
-  "Three families" (three settlers and a scout) are extras.
+- "First settlers", the doc's own opening, is the default. "Head start" (a small capital and a few units,
+  with one more settler) is an extra.
 - Cities stand at least 3 tiles apart, not on mountains, and not on another realm's land.
 - Founding a city needs a move left, and the settlers become the city.
 - City names after the capital are a list for each leader in `leaders.json`.

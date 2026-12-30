@@ -117,7 +117,7 @@ describe('turns', () => {
   });
 
   it('has rivals walk extra settlers to land of their own', () => {
-    let state = newGame({ ...defaultSetup('284113'), opening: 'three-families' });
+    let state = newGame({ ...defaultSetup('284113'), opening: 'head-start' });
     for (let turn = 0; turn < 15; turn++) state = playRivals(play(state, { type: 'end-turn' }).state, 0).state;
     for (const { id } of state.civs.slice(1)) expect(state.cities.filter((c) => c.civ === id).length).toBeGreaterThan(1);
   });
