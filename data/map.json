@@ -1,0 +1,33 @@
+{
+  "source": "Map forge (sizes, shapes, sliders, terrain mix, start spots); New game mockup (defaults). River numbers are assumed",
+  "sizes": {
+    "small": { "name": "Small", "columns": 40, "rows": 26 },
+    "medium": { "name": "Medium", "columns": 56, "rows": 36 },
+    "large": { "name": "Large", "columns": 74, "rows": 48 }
+  },
+  "shapes": {
+    "continents": { "name": "Continents", "detail": 2.1, "warp": 1.2, "edgeStart": 0.62, "edgeDrop": 1.1 },
+    "islands": { "name": "Islands", "detail": 4.0, "warp": 1.0, "edgeStart": 0.72, "edgeDrop": 0.9 },
+    "archipelago": { "name": "Archipelago", "detail": 7.0, "warp": 0.7, "edgeStart": 0.78, "edgeDrop": 0.8 }
+  },
+  "landPercent": { "min": 25, "max": 60 },
+  "moisture": { "min": -50, "max": 50 },
+  "terrainMix": {
+    "mountainsAbove": 0.935,
+    "hillsAbove": 0.8,
+    "marshAbove": 0.78,
+    "marshBelowHeight": 0.42,
+    "forestAbove": 0.58,
+    "desertBelow": 0.17
+  },
+  "rivers": { "landTilesPerRiver": 40, "sourceSpacing": 4, "shortest": 3 },
+  "starts": {
+    "coastBonus": 2,
+    "smallestLandmass": 18,
+    "smallestShareOfLand": 0.04,
+    "tileValue": {
+      "grassland": 3, "plains": 3, "forest": 2, "hills": 2, "marsh": 1, "desert": 0.5, "tundra": 0.5, "mountains": 0,
+      "lake": 1.2, "shallows": 1, "sea": 0.6, "deep-sea": 0.2
+    }
+  }
+}

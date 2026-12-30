@@ -14,6 +14,11 @@ export const FACES = ['economic', 'military', 'logistical', 'cultural'] as const
 const face = z.enum(FACES);
 const unlock = z.strictObject({ face, level: z.int().min(1).max(5) });
 
+/** Terrain the map maker places by name. */
+export const PLACED_TERRAIN = [
+  'grassland', 'forest', 'hills', 'mountains', 'desert', 'marsh', 'shallows', 'sea', 'deep-sea', 'lake',
+] as const;
+
 const era = z.strictObject({ id, name: text, veteranLevel: positive });
 
 const terrain = z.strictObject({
@@ -104,9 +109,11 @@ const rules = z.strictObject({
     source: text,
     riverCrossing: whole,
     road: z.number().positive(),
+    firstStepAlwaysAllowed: z.boolean(),
     enemyNeighbourEndsMove: z.boolean(),
   }),
   stacking: z.strictObject({ source: text, fort: positive, city: positive, homeWaters: positive }),
+  yields: z.strictObject({ source: text, riverFood: whole }),
   sight: z.strictObject({ source: text, highGroundBonus: whole }),
   combat: z.strictObject({
     source: text,
@@ -136,6 +143,65 @@ const rules = z.strictObject({
   interventions: z.strictObject({ source: text, chargeCap: positive }),
 });
 
+export const SIZES = ['small', 'medium', 'large'] as const;
+export const SHAPES = ['continents', 'islands', 'archipelago'] as const;
+const slider = z.strictObject({ min: z.number(), max: z.number() });
+const map = z.strictObject({
+  source: text,
+  sizes: z.record(z.enum(SIZES), z.strictObject({ name: text, columns: z.int().min(12), rows: z.int().min(12) })),
+  shapes: z.record(
+    z.enum(SHAPES),
+    z.strictObject({
+      name: text,
+      detail: z.number().positive(),
+      warp: z.number().nonnegative(),
+      edgeStart: share,
+      edgeDrop: z.number().nonnegative(),
+    }),
+  ),
+  landPercent: slider,
+  moisture: slider,
+  terrainMix: z.strictObject({
+    mountainsAbove: share,
+    hillsAbove: share,
+    marshAbove: share,
+    marshBelowHeight: share,
+    forestAbove: share,
+    desertBelow: share,
+  }),
+  rivers: z.strictObject({ landTilesPerRiver: positive, sourceSpacing: positive, shortest: positive }),
+  starts: z.strictObject({
+    coastBonus: z.number(),
+    smallestLandmass: positive,
+    smallestShareOfLand: share,
+    tileValue: z.record(id, z.number()),
+  }),
+});
+
+const opening = z.strictObject({
+  id,
+  name: text,
+  about: text,
+  city: z.boolean(),
+  onStart: z.array(id),
+  nearby: z.array(z.array(id).min(1)),
+  ships: z.array(id),
+  scouted: whole,
+});
+const setup = z.strictObject({
+  source: text,
+  defaults: z.strictObject({
+    size: z.enum(SIZES),
+    shape: z.enum(SHAPES),
+    landPercent: z.number(),
+    moisture: z.number(),
+    leader: id,
+    rivals: whole,
+    opening: id,
+  }),
+  openings: z.array(opening).min(1),
+});
+
 /** One schema per file in data/, by file name without .json. */
 export const FILES = {
   eras: z.strictObject({ source: text, eras: z.array(era).min(1) }),
@@ -149,6 +215,8 @@ export const FILES = {
   wonders: z.strictObject({ source: text, eraFaces: z.array(wonderFaces).min(1) }),
   puzzles: z.strictObject({ source: text, puzzles: z.array(puzzle).min(1) }),
   rules,
+  map,
+  setup,
 };
 
 export type FileName = keyof typeof FILES;
@@ -162,4 +230,7 @@ export type Tech = z.infer<typeof tech>;
 export type Building = z.infer<typeof building>;
 export type Resource = z.infer<typeof resource>;
 export type Leader = z.infer<typeof leader>;
+export type MapSize = (typeof SIZES)[number];
+export type MapShape = (typeof SHAPES)[number];
+export type Opening = z.infer<typeof opening>;
 export type Rules = z.infer<typeof rules>;
