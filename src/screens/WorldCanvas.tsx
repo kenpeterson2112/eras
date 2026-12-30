@@ -1,0 +1,79 @@
+import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import type { PlayerView } from '../rules/sight.ts';
+import { World } from '../world/World.ts';
+import type { CivLook, WorldEvents } from '../world/World.ts';
+
+interface Props extends WorldEvents {
+  view: PlayerView;
+  civs: CivLook[];
+  seed: string;
+  selected: number;
+  reach: number[];
+  /** Where the camera starts, and how far out. */
+  start: { tile: number; distance: number };
+  /** The live world, for buttons that steer the camera. */
+  worldRef: RefObject<World | null>;
+}
+
+/** Puts the 3D world on the page and keeps it in step with the game. */
+export function WorldCanvas({ view, civs, seed, selected, reach, start, worldRef, onPick, onHour }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<'building' | 'ready' | 'unsupported'>('building');
+
+  useEffect(() => {
+    let world: World;
+    try {
+      world = new World(host.current!, { onPick: () => {}, onHour: () => {} });
+    } catch (error) {
+      console.error(error);
+      setState('unsupported');
+      return;
+    }
+    worldRef.current = world;
+    return () => {
+      worldRef.current = null;
+      world.dispose();
+    };
+  }, [worldRef]);
+
+  useEffect(() => {
+    if (worldRef.current) worldRef.current.events = { onPick, onHour };
+  }, [worldRef, onPick, onHour]);
+
+  // Building takes a moment, so let the message reach the screen first.
+  const built = useRef<PlayerView['map']>(null);
+  useEffect(() => {
+    const world = worldRef.current;
+    if (!world) return;
+    if (built.current === view.map) {
+      world.show(view, civs, seed);
+      return;
+    }
+    setState('building');
+    const wait = setTimeout(() => {
+      world.show(view, civs, seed);
+      built.current = view.map;
+      setState('ready');
+    }, 60);
+    return () => clearTimeout(wait);
+  }, [worldRef, view, civs, seed]);
+
+  useEffect(() => {
+    if (state === 'ready') worldRef.current?.lookAt(start.tile, start.distance, false);
+  }, [worldRef, state, start]);
+
+  useEffect(() => worldRef.current?.select(selected, reach), [worldRef, selected, reach]);
+
+  return (
+    <div ref={host} className="world">
+      {state !== 'ready' && (
+        <p className="world-message" role="status">
+          {state === 'building'
+            ? 'Raising mountains and carving rivers'
+            : 'This browser cannot draw the 3D world. It needs WebGL 2, which is off or missing here.'}
+        </p>
+      )}
+    </div>
+  );
+}

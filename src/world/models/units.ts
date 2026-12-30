@@ -1,0 +1,94 @@
+import { CylinderGeometry, TorusGeometry } from 'three';
+import type { BufferGeometry } from 'three';
+import { ball, box, cone, cylinder, model, place } from './kit.ts';
+import type { Part } from './kit.ts';
+
+const SKIN = '#c98f64';
+const WOOD = '#6b4526';
+const LINEN = '#efe2c4';
+const BRONZE = '#c9923f';
+
+/** One person, about a third of a tile's radius tall. `hold` adds what they carry. */
+function person(x: number, z: number, turn: number, tunic: string, hold: Part[] = []): Part[] {
+  const at = place(x, 0, z, turn);
+  const body: Part[] = [
+    [cylinder(0.018, 0.018, 0.1, 5), SKIN, place(-0.025, 0, 0)],
+    [cylinder(0.018, 0.018, 0.1, 5), SKIN, place(0.025, 0, 0)],
+    [cylinder(0.035, 0.062, 0.16, 7), tunic, place(0, 0.08, 0)],
+    [ball(0.042), SKIN, place(0, 0.275, 0)],
+    [ball(0.044), '#2e2018', place(0, 0.29, -0.012)],
+  ];
+  return [...body, ...hold].map(([g, c, where, kind]) => [g, c, at.clone().multiply(where ?? place()), kind]);
+}
+
+const wheel = () => new TorusGeometry(0.075, 0.016, 5, 12).rotateY(Math.PI / 2);
+const shield = (color: string): Part[] => [
+  [cylinder(0.075, 0.075, 0.018, 10).rotateX(Math.PI / 2), color, place(-0.05, 0.17, 0.06)],
+  [ball(0.022), BRONZE, place(-0.05, 0.17, 0.082)],
+];
+const axe: Part[] = [
+  [cylinder(0.009, 0.009, 0.24, 5), WOOD, place(0.085, 0.12, 0.03)],
+  [box(0.075, 0.06, 0.016), BRONZE, place(0.11, 0.29, 0.03)],
+];
+const bow: Part[] = [
+  [new TorusGeometry(0.13, 0.01, 4, 12, Math.PI).rotateZ(-Math.PI / 2).rotateY(-Math.PI / 2), WOOD, place(0.07, 0.19, 0.04)],
+  [cylinder(0.004, 0.004, 0.26, 3), LINEN, place(0.07, 0.06, 0.04)],
+  [cylinder(0.022, 0.018, 0.13, 6), WOOD, place(-0.02, 0.13, -0.06)],
+];
+const spear: Part[] = [
+  [cylinder(0.008, 0.008, 0.42, 5), WOOD, place(0.085, 0, 0.03)],
+  [cone(0.02, 0.07, 5), BRONZE, place(0.085, 0.42, 0.03)],
+];
+
+const settlers = (civ: string): Part[] => [
+  // A covered wagon and the ox that pulls it.
+  [box(0.22, 0.08, 0.38), WOOD, place(0, 0.08, -0.12)],
+  [new CylinderGeometry(0.125, 0.125, 0.38, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), LINEN, place(0, 0.16, -0.12)],
+  [box(0.256, 0.02, 0.06), civ, place(0, 0.278, -0.12)],
+  ...[-1, 1].flatMap((s) => [-0.25, 0.01].map((z): Part => [wheel(), '#4a2f1a', place(s * 0.125, 0.08, z)])),
+  [box(0.1, 0.11, 0.2), '#8a5a3a', place(0, 0.07, 0.24)],
+  [box(0.07, 0.08, 0.08), '#734a30', place(0, 0.13, 0.36)],
+  ...[-1, 1].flatMap((s) => [0.17, 0.31].map((z): Part => [box(0.026, 0.08, 0.026), '#5e3c26', place(s * 0.035, 0, z)])),
+  ...person(0.3, 0.16, 0.2, civ, [[cylinder(0.008, 0.008, 0.36, 5), WOOD, place(0.08, 0, 0.03)]]),
+  ...person(-0.29, 0.02, -0.3, LINEN, [[ball(0.05), '#9a6b3c', place(0, 0.2, -0.08)]]),
+];
+const warriors = (civ: string): Part[] =>
+  [[0, 0.2], [-0.23, 0.02], [0.23, 0.02], [0, -0.18]].flatMap(([x, z]) => person(x, z, 0, '#8d5b38', [...shield(civ), ...axe]));
+const archers = (civ: string): Part[] => [[0, 0.16], [-0.24, -0.06], [0.24, -0.06]].flatMap(([x, z]) => person(x, z, 0, civ, bow));
+const scout = (civ: string): Part[] => [
+  ...person(0, 0.05, 0, '#7d6a42', [
+    [cone(0.085, 0.24, 7), civ, place(0, 0.04, -0.025)],
+    [cylinder(0.008, 0.008, 0.4, 5), WOOD, place(0.09, 0, 0.04)],
+  ]),
+  // A dog, running ahead.
+  [box(0.05, 0.05, 0.14), '#8f6b45', place(0.2, 0.06, 0.2)],
+  [box(0.045, 0.045, 0.06), '#7c5a38', place(0.2, 0.1, 0.29)],
+  ...[-1, 1].flatMap((s) => [0.15, 0.25].map((z): Part => [box(0.014, 0.06, 0.014), '#7c5a38', place(0.2 + s * 0.017, 0, z)])),
+];
+const galley = (civ: string): Part[] => [
+  [new CylinderGeometry(0.17, 0.09, 0.17, 10).scale(1, 1, 3.1).translate(0, 0.05, 0), '#7a4b2a'],
+  [box(0.05, 0.24, 0.05), '#7a4b2a', place(0, 0.1, 0.5)],
+  [box(0.05, 0.3, 0.05), '#7a4b2a', place(0, 0.1, -0.5)],
+  [cylinder(0.013, 0.018, 0.72, 5), '#4e3320', place(0, 0.1, 0)],
+  [new CylinderGeometry(0.3, 0.33, 0.38, 10, 1, true, -0.95, 1.9), LINEN, place(0, 0.55, -0.24)],
+  [new CylinderGeometry(0.306, 0.322, 0.15, 10, 1, true, -0.95, 1.9), civ, place(0, 0.55, -0.24)],
+  ...[-1, 1].flatMap((s) =>
+    [-0.3, -0.15, 0, 0.15, 0.3].map(
+      (z): Part => [box(0.26, 0.012, 0.022).rotateZ(s * -0.42), '#a87a4c', place(s * 0.24, 0.05, z)],
+    ),
+  ),
+];
+/** Soldiers with spears, for units that have no model of their own yet. */
+const troop = (civ: string): Part[] => [[0, 0.16], [-0.22, -0.06], [0.22, -0.06]].flatMap(([x, z]) => person(x, z, 0, civ, spear));
+
+const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, galley };
+
+const built = new Map<string, BufferGeometry>();
+
+/** A unit's model in its civ's colour. Each is built once and kept. */
+export function unitModel(type: string, civ: string): BufferGeometry {
+  const key = type + civ;
+  let geometry = built.get(key);
+  if (!geometry) built.set(key, (geometry = model((MODELS[type] ?? troop)(civ))));
+  return geometry;
+}
