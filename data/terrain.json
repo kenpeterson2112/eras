@@ -1,0 +1,17 @@
+{
+  "source": "Design doc: Tile yields (proposal); Terrain movement costs (decided); Stacking (proposal); Naval movement (decided)",
+  "terrain": [
+    { "id": "grassland", "name": "Grassland", "kind": "land", "food": 2, "wood": 0, "ore": 0, "moves": 1, "stack": 3 },
+    { "id": "plains", "name": "Plains", "kind": "land", "food": 1, "wood": 1, "ore": 0, "moves": 1, "stack": 3, "note": "The map maker does not place plains yet." },
+    { "id": "forest", "name": "Forest", "kind": "land", "food": 1, "wood": 2, "ore": 0, "moves": 2, "stack": 2 },
+    { "id": "hills", "name": "Hills", "kind": "land", "food": 1, "wood": 0, "ore": 2, "moves": 2, "stack": 2 },
+    { "id": "mountains", "name": "Mountains", "kind": "land", "food": 0, "wood": 0, "ore": 3, "moves": 3, "stack": 1 },
+    { "id": "desert", "name": "Desert", "kind": "land", "food": 0, "wood": 0, "ore": 1, "moves": 1, "stack": 3 },
+    { "id": "marsh", "name": "Marsh", "kind": "land", "food": 1, "wood": 1, "ore": 0, "moves": 2, "stack": 1 },
+    { "id": "tundra", "name": "Tundra", "kind": "land", "food": 1, "wood": 1, "ore": 0, "moves": 1, "stack": 3, "note": "The map maker does not place tundra yet." },
+    { "id": "shallows", "name": "Shallows", "kind": "water", "food": 1, "wood": 0, "ore": 0, "moves": 1, "stack": 3, "note": "The doc gives ships no terrain cost; 1 is assumed." },
+    { "id": "sea", "name": "Sea", "kind": "water", "food": 1, "wood": 0, "ore": 0, "moves": 1, "stack": 3, "note": "The doc gives ships no terrain cost; 1 is assumed." },
+    { "id": "deep-sea", "name": "Deep sea", "kind": "water", "food": 1, "wood": 0, "ore": 0, "moves": 1, "stack": 3, "note": "The doc gives ships no terrain cost; 1 is assumed." },
+    { "id": "lake", "name": "Lake", "kind": "water", "food": 1, "wood": 0, "ore": 0, "moves": 1, "stack": 3, "note": "Uses the coast yield. The doc gives ships no terrain cost; 1 is assumed." }
+  ]
+}

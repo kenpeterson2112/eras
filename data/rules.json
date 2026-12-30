@@ -1,0 +1,51 @@
+{
+  "movement": {
+    "source": "Design doc: Terrain movement costs, Zone of control (decided)",
+    "riverCrossing": 1,
+    "road": 0.5,
+    "enemyNeighbourEndsMove": true
+  },
+  "stacking": {
+    "source": "Design doc: Stacking (proposal), Naval movement (decided). Limits by terrain are in terrain.json",
+    "fort": 4,
+    "city": 5,
+    "homeWaters": 4
+  },
+  "sight": {
+    "source": "Design doc: Fog of war (decided). Each unit's own sight is in units.json",
+    "highGroundBonus": 1
+  },
+  "combat": {
+    "source": "Design doc: Hit points and combat; First-age units (decided)",
+    "hitPoints": 10,
+    "healInOpen": 1,
+    "healFortified": 2,
+    "healInCity": 3,
+    "archerShotMaxShare": 0.5,
+    "archerDefenseFortifiedInCity": 2
+  },
+  "upgrades": {
+    "source": "Design doc: Unit upgrades (proposal)",
+    "queuedShareOfDifference": 0.75,
+    "goldPerShield": 2
+  },
+  "cities": {
+    "source": "Design doc: Storage, build slots and gold; City growth (decided). The doc sets no city radius; 2 is assumed",
+    "radius": 2,
+    "buildSlotSizes": [1, 3, 7, 15, 25],
+    "sizeCapWithoutAqueduct": 8
+  },
+  "research": {
+    "source": "Design doc: Leaving an era; Catch-up bonus (decided, caps pending)",
+    "eraExitLevelOnEveryFace": 2,
+    "eraExitBeakerShare": 0.75,
+    "catchUpPerDiscovery": 0.1,
+    "catchUpCap": 0.3,
+    "catchUpCapWithLibrary": 0.5,
+    "catchUpCapWithGreatLibrary": 0.7
+  },
+  "interventions": {
+    "source": "Design doc: Earned interventions and leaders (decided)",
+    "chargeCap": 2
+  }
+}

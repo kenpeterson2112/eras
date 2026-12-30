@@ -1,0 +1,17 @@
+{
+  "source": "Design doc: Special resources (decided). A null boost is not set in the doc yet.",
+  "resources": [
+    { "id": "wheat", "name": "Wheat", "kind": "bonus", "boosts": "food", "era": "ancient" },
+    { "id": "fish", "name": "Fish", "kind": "bonus", "boosts": "food", "era": "ancient" },
+    { "id": "game", "name": "Game", "kind": "bonus", "boosts": "food", "era": "ancient" },
+    { "id": "stone", "name": "Stone", "kind": "bonus", "boosts": "ore", "era": "ancient" },
+    { "id": "copper", "name": "Copper", "kind": "bonus", "boosts": "ore", "era": "ancient" },
+    { "id": "timber", "name": "Timber", "kind": "bonus", "boosts": "wood", "era": "ancient" },
+    { "id": "horses", "name": "Horses", "kind": "strategic", "boosts": null, "era": "ancient" },
+    { "id": "bronze", "name": "Bronze", "kind": "strategic", "boosts": null, "era": "ancient" },
+    { "id": "iron", "name": "Iron", "kind": "strategic", "boosts": null, "era": "classical" },
+    { "id": "silk", "name": "Silk", "kind": "luxury", "boosts": null, "era": "ancient" },
+    { "id": "wine", "name": "Wine", "kind": "luxury", "boosts": null, "era": "ancient" },
+    { "id": "spices", "name": "Spices", "kind": "luxury", "boosts": null, "era": "ancient" }
+  ]
+}

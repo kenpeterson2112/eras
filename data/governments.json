@@ -1,0 +1,10 @@
+{
+  "source": "Design doc: Governments (decided)",
+  "governments": [
+    { "id": "chiefdom", "name": "Chiefdom", "unlock": null, "strength": "None", "cost": "None" },
+    { "id": "empire", "name": "Empire", "unlock": { "face": "military", "level": 3 }, "strength": "Cheaper units", "cost": "More unhappiness from war" },
+    { "id": "republic", "name": "Republic", "unlock": { "face": "economic", "level": 3 }, "strength": "More trade", "cost": "War weariness" },
+    { "id": "federation", "name": "Federation", "unlock": { "face": "logistical", "level": 3 }, "strength": "Faster movement and building", "cost": "Less gold" },
+    { "id": "theocracy", "name": "Theocracy", "unlock": { "face": "cultural", "level": 3 }, "strength": "More amenities", "cost": "Slower science" }
+  ]
+}

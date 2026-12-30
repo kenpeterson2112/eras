@@ -1,0 +1,7 @@
+{
+  // The rules folder is compiled a second time with no browser types at all,
+  // so touching the page from a rule is a type error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/rules"]
+}
