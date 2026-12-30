@@ -35,8 +35,10 @@
     "goldPerShield": 2
   },
   "cities": {
-    "source": "Design doc: Storage, build slots and gold; City growth (decided). The doc sets no city radius; 2 is assumed",
+    "source": "Design doc: Storage, build slots and gold; City growth (decided). The doc sets no city radius, spacing or barred terrain; those three are assumed",
     "radius": 2,
+    "closestTogether": 3,
+    "cannotFoundOn": ["mountains"],
     "buildSlotSizes": [1, 3, 7, 15, 25],
     "sizeCapWithoutAqueduct": 8
   },

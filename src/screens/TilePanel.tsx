@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from 'react';
 import { leaderOf, terrainType, unitType } from '../rules/content/index.ts';
 import { tileYield } from '../rules/map/map.ts';
 import type { PlayerView } from '../rules/sight.ts';
@@ -10,15 +11,21 @@ interface Props {
   civs: Civ[];
   tile: number;
   unit: Unit | undefined;
-  /** How many tiles the picked unit can reach. */
-  reachCount: number;
   onUnit: (unit: Unit) => void;
   onClose: () => void;
+  /** What can be done here. */
+  children?: ReactNode;
 }
 
 const list = (items: (string | false | undefined)[]) => items.filter(Boolean).join(', ');
 
-export function TilePanel({ view, civs, tile, unit, reachCount, onUnit, onClose }: Props) {
+/** Attack and defense, for units whose numbers are settled. */
+function strength({ type }: Unit): string {
+  const { attack, defense } = unitType(type);
+  return attack === null || defense === null ? '' : `attack ${attack}, defense ${defense}, `;
+}
+
+export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }: Props) {
   const close = (
     <button type="button" className="close" aria-label="Close" onClick={onClose}>
       <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -37,7 +44,7 @@ export function TilePanel({ view, civs, tile, unit, reachCount, onUnit, onClose 
   const city = view.cities.find((c) => c.tile === tile);
   const owner = view.owners[tile];
   const units = view.units.filter((u) => u.tile === tile);
-  const realm = (civ: number) => leaderOf(civs[civ].leader).realm;
+  const realm = (civ: number) => civs[civ].realm;
   const limit = view.civ < 0 ? terrain.stack : stackLimit(view, tile, view.civ);
   const place = view.map.riverEdges[tile] ? `${terrain.name} by a river` : terrain.name;
   return (
@@ -71,7 +78,7 @@ export function TilePanel({ view, civs, tile, unit, reachCount, onUnit, onClose 
                 aria-pressed={u === unit}
                 disabled={u.civ !== view.civ}
                 onClick={() => onUnit(u)}
-                style={{ '--civ': leaderOf(civs[u.civ].leader).color } as React.CSSProperties}
+                style={{ '--civ': leaderOf(civs[u.civ].leader).color } as CSSProperties}
               >
                 <i><svg viewBox="0 0 24 24"><path d={unitIcon(type.kind)} fillRule="evenodd" /></svg></i>
                 {type.name}
@@ -82,10 +89,11 @@ export function TilePanel({ view, civs, tile, unit, reachCount, onUnit, onClose 
       )}
       {unit && (
         <p className="unit-facts">
-          {unitType(unit.type).name}: attack {unitType(unit.type).attack ?? 'not set'}, defense {unitType(unit.type).defense ?? 'not set'},{' '}
-          {unit.movesLeft} of {unitType(unit.type).moves} moves left. {reachCount} {reachCount === 1 ? 'tile' : 'tiles'} in reach.
+          {unitType(unit.type).name}: {strength(unit)}
+          {unit.movesLeft} of {unitType(unit.type).moves} moves left.
         </p>
       )}
+      <div className="panel-actions">{children}</div>
     </section>
   );
 }

@@ -5,23 +5,14 @@ import { distance, tilesWithin } from '../src/rules/map/hex.ts';
 import type { GameMap } from '../src/rules/map/map.ts';
 import { defaultSetup, newGame } from '../src/rules/new-game.ts';
 import { playerView, visibleTiles } from '../src/rules/sight.ts';
+import type { Fog } from '../src/rules/sight.ts';
 import type { City, Unit } from '../src/rules/state.ts';
 import { canStandOn, reachable } from '../src/rules/units/movement.ts';
 import { stackLimit } from '../src/rules/units/stacking.ts';
+import { city, drawn, unit } from './drawn.ts';
 
-/** A small map drawn as rows of letters: g grassland, f forest, h hills, m mountains, w shallows, d deep sea. */
-const LETTERS: Record<string, string> = { g: 'grassland', f: 'forest', h: 'hills', m: 'mountains', w: 'shallows', d: 'deep-sea' };
-function drawn(...rows: string[]): GameMap {
-  const terrain = rows.flatMap((row) => [...row].map((letter) => LETTERS[letter]));
-  return { columns: rows[0].length, rows: rows.length, terrain, rivers: [], riverEdges: terrain.map(() => 0) };
-}
 const open = () => drawn('ggggggg', 'ggggggg', 'ggggggg', 'ggggggg', 'ggggggg');
 const CENTRE = 2 * 7 + 3;
-let nextId = 0;
-const unit = (type: string, tile: number, civ = 0): Unit => ({
-  id: nextId++, civ, type, tile, movesLeft: unitType(type).moves, hitPoints: 10,
-});
-const city = (tile: number, civ = 0): City => ({ id: nextId++, civ, name: 'Thebes', tile, size: 1 });
 
 describe('a new game', () => {
   const setup = defaultSetup('284113');
@@ -40,7 +31,7 @@ describe('a new game', () => {
   });
 
   it('opens with a settler and a scout on the start spot', () => {
-    const game = newGame({ ...setup, opening: 'settlers' });
+    const game = newGame(setup);
     expect(game.cities).toEqual([]);
     for (const { id } of game.civs) {
       const own = game.units.filter((u) => u.civ === id);
@@ -50,7 +41,7 @@ describe('a new game', () => {
   });
 
   it.each(['284113', '5', 'Punt'])('sets a head start out legally, seed %s', (seed) => {
-    const game = newGame({ ...setup, seed });
+    const game = newGame({ ...setup, seed, opening: 'head-start' });
     expect(game.cities).toHaveLength(game.civs.length);
     for (const u of game.units) {
       expect(canStandOn(game.map, unitType(u.type), u.tile)).toBe(true);
@@ -76,7 +67,7 @@ describe('sight and fog', () => {
   });
 
   it('hides unseen land, and units that are out of sight', () => {
-    const game = newGame(defaultSetup('284113'));
+    const game = newGame({ ...defaultSetup('284113'), opening: 'head-start' });
     const view = playerView(game, 0);
     expect(new Set(view.fog)).toEqual(new Set(['unseen', 'explored', 'visible']));
     view.units.forEach((u) => expect(view.fog[u.tile]).toBe('visible'));
@@ -150,6 +141,14 @@ describe('movement range', () => {
     const galley = [...range(map, unit('galley', 10)).keys()];
     expect(galley.length).toBeGreaterThan(0);
     expect(galley.every((t) => t >= 7 && t < 14)).toBe(true);
+  });
+
+  it('says nothing about tiles the player has not seen', () => {
+    const scout = unit('scout', CENTRE);
+    const fog = open().terrain.map((_, tile) => (tile === CENTRE + 1 ? 'unseen' : 'explored') as Fog);
+    const tiles = reachable({ map: open(), cities: [], units: [scout], fog }, scout);
+    expect(tiles.has(CENTRE + 1)).toBe(false);
+    expect(tiles.has(CENTRE - 1)).toBe(true);
   });
 
   it('keeps out of foreign cities', () => {

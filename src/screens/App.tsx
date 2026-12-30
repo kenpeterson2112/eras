@@ -1,49 +1,64 @@
 import { useState } from 'react';
 import { makeMap } from '../rules/map/make-map.ts';
+import type { GameMap } from '../rules/map/map.ts';
 import { defaultSetup, newGame } from '../rules/new-game.ts';
-import type { GameState, Setup } from '../rules/state.ts';
+import type { Setup } from '../rules/state.ts';
 import { MapScreen } from './MapScreen.tsx';
+import { SavesScreen } from './SavesScreen.tsx';
 import { SetupScreen } from './SetupScreen.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
 import { randomSeed } from './seed.ts';
-import type { GameMap } from '../rules/map/map.ts';
+import { useGame } from './useGame.ts';
 
-type Screen =
-  | { name: 'title' }
-  | { name: 'setup' }
-  | { name: 'preview'; map: GameMap }
-  | { name: 'game'; game: GameState };
+type Menu = { name: 'title' } | { name: 'saves' } | { name: 'setup' } | { name: 'preview'; map: GameMap };
 
 export function App() {
   const [setup, setSetup] = useState<Setup>(() => defaultSetup(randomSeed()));
-  const [screen, setScreen] = useState<Screen>({ name: 'title' });
+  const [menu, setMenu] = useState<Menu>({ name: 'title' });
+  const { playing, unsaved, begin, open, send, leave } = useGame();
 
   const preview = (next: Setup) => {
     setSetup(next);
-    setScreen({ name: 'preview', map: makeMap(next) });
+    setMenu({ name: 'preview', map: makeMap(next) });
   };
-  const begin = (map?: GameMap) => setScreen({ name: 'game', game: newGame(setup, map) });
+  const toTitle = () => {
+    leave();
+    setMenu({ name: 'title' });
+  };
 
-  if (screen.name === 'title') return <TitleScreen onNewGame={() => setScreen({ name: 'setup' })} />;
-  if (screen.name === 'setup')
+  // One screen for both, so beginning a previewed world does not build it again.
+  if (playing || menu.name === 'preview')
+    return (
+      <MapScreen
+        setup={playing?.game.setup ?? setup}
+        map={playing?.game.map ?? (menu.name === 'preview' ? menu.map : makeMap(setup))}
+        playing={playing}
+        unsaved={unsaved}
+        send={send}
+        onBack={playing ? toTitle : () => setMenu({ name: 'setup' })}
+        onAnother={() => preview({ ...setup, seed: randomSeed() })}
+        onBegin={() => menu.name === 'preview' && begin(newGame(setup, menu.map))}
+      />
+    );
+  if (menu.name === 'saves') return <SavesScreen onOpen={open} onBack={() => setMenu({ name: 'title' })} />;
+  if (menu.name === 'setup')
     return (
       <SetupScreen
         setup={setup}
         onChange={setSetup}
-        onBack={() => setScreen({ name: 'title' })}
+        onBack={() => setMenu({ name: 'title' })}
         onPreview={() => preview(setup)}
-        onBegin={() => begin()}
+        onBegin={() => begin(newGame(setup))}
       />
     );
-  // One screen for both, so beginning a previewed world does not build it again.
   return (
-    <MapScreen
-      setup={setup}
-      map={screen.name === 'preview' ? screen.map : screen.game.map}
-      game={screen.name === 'game' ? screen.game : undefined}
-      onBack={() => setScreen({ name: 'setup' })}
-      onAnother={() => preview({ ...setup, seed: randomSeed() })}
-      onBegin={() => screen.name === 'preview' && begin(screen.map)}
+    <TitleScreen
+      onContinue={open}
+      onSaves={() => setMenu({ name: 'saves' })}
+      onNewGame={() => {
+        setSetup({ ...setup, seed: randomSeed() });
+        setMenu({ name: 'setup' });
+      }}
     />
   );
 }

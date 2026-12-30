@@ -54,6 +54,9 @@ export class World {
   private buildings = buildingMaterial(this.uniforms);
   private riverWater = waterMaterial(this.uniforms, true);
   private view?: PlayerView;
+  private colors: string[] = [];
+  /** A unit still walking to where the game already has it. */
+  private walking?: number;
   private land?: Landscape;
   /** Everything built from the map, rebuilt only when the map changes. */
   private terrain = new Group();
@@ -110,7 +113,8 @@ export class World {
 
   /** Shows a view of the game. The land is only rebuilt when the map is a new one. */
   show(view: PlayerView, civs: CivLook[], seed: string) {
-    const colors = civs.map((civ) => civ.color);
+    const colors = (this.colors = civs.map((civ) => civ.color));
+    this.walking = undefined;
     if (view.map !== this.view?.map) this.buildTerrain(view, seed);
     this.view = view;
     const land = this.land!;
@@ -122,15 +126,23 @@ export class World {
     this.cities = buildCities(view, civs.map((civ) => civ.era), land, this.buildings);
     this.scene.add(this.cities);
 
-    const stacks = stacksIn(view);
-    this.figures.show(view, stacks, colors, land);
-    this.labels.show(view, stacks, colors, land);
+    this.showUnits();
     this.birds.circle(view.cities.filter((city) => view.fog[city.tile] === 'visible').map((city) => tileCentre(view.map, city.tile)));
     this.shadowStale = true;
     if (!this.last) {
       this.last = performance.now();
       this.renderer.setAnimationLoop(this.frame);
     }
+  }
+
+  /** Walks a unit to its tile in the view just shown. */
+  walk(id: number, path: number[]) {
+    const { view, land } = this;
+    const unit = view?.units.find((u) => u.id === id);
+    if (!view || !land || !unit || path.length < 2 || this.calm) return;
+    this.walking = id;
+    this.showUnits();
+    this.figures.walk(unit, path, this.colors[unit.civ], view, land);
   }
 
   /** Outlines one tile, and the tiles a unit there could move to. */
@@ -177,6 +189,15 @@ export class World {
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
     this.labels.element.remove();
+  }
+
+  /** Puts every unit on its tile, apart from one still on its way. */
+  private showUnits() {
+    const { view, land, colors } = this;
+    if (!view || !land) return;
+    const stacks = stacksIn({ ...view, units: view.units.filter((unit) => unit.id !== this.walking) });
+    this.figures.show(view, stacks, colors, land);
+    this.labels.show(view, stacks, colors, land);
   }
 
   private buildTerrain(view: PlayerView, seed: string) {
@@ -248,6 +269,14 @@ export class World {
     this.haze.near = uniforms.uHazeNear.value = away * 1.1 + 14;
     this.haze.far = uniforms.uHazeFar.value = away * 2.2 + 85;
     this.sky.position.copy(rig.camera.position);
+    if (this.walking !== undefined) {
+      // The walker's shadow has to keep up with it.
+      this.shadowStale = true;
+      if (this.figures.step(seconds)) {
+        this.walking = undefined;
+        this.showUnits();
+      }
+    }
     this.figures.move(uniforms.uTime.value);
     this.birds.move(uniforms.uTime.value, uniforms.uNight.value);
     this.aimShadows(away);

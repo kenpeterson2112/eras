@@ -1,0 +1,44 @@
+import { content } from '../rules/content/index.ts';
+import type { GameState } from '../rules/state.ts';
+
+/**
+ * The version of the game record. Raise it whenever GameState changes shape,
+ * and add a step to UPGRADES that brings the version before it up to date.
+ */
+export const SAVE_VERSION = 1;
+
+type OldState = Record<string, unknown>;
+
+/** Each entry turns a record of that version into the next one. */
+const UPGRADES: Record<number, (state: OldState) => OldState> = {};
+
+export type Opened = { ok: true; state: GameState } | { ok: false; reason: string };
+
+/** Brings a saved record up to date, or says plainly why it cannot be played. */
+export function openRecord(version: number, record: unknown): Opened {
+  if (version > SAVE_VERSION)
+    return { ok: false, reason: 'This save is from a newer version of the game. Reload the page to update.' };
+  let state = record as OldState;
+  for (let v = version; v < SAVE_VERSION; v++) {
+    if (!UPGRADES[v]) return { ok: false, reason: 'This save is from an older version of the game that can no longer be opened.' };
+    state = UPGRADES[v](state);
+  }
+  const game = state as unknown as GameState;
+  const missing = missingContent(game);
+  if (missing) return { ok: false, reason: `This save uses "${missing}", which is no longer in the game.` };
+  return { ok: true, state: game };
+}
+
+/** Data files can change between sessions, so check that all a save mentions still exists. */
+function missingContent({ map, units, civs }: GameState): string | undefined {
+  const known = (rows: { id: string }[], used: string[]) => {
+    const ids = new Set(rows.map((row) => row.id));
+    return used.find((id) => !ids.has(id));
+  };
+  return (
+    known(content.terrain, map.terrain) ??
+    known(content.units, units.map((unit) => unit.type)) ??
+    known(content.leaders, civs.map((civ) => civ.leader)) ??
+    known(content.eras, civs.map((civ) => civ.era))
+  );
+}

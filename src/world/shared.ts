@@ -54,12 +54,17 @@ vec2 fogAt(vec2 p){vec2 f=texture2D(uFog,(p-uOrigin)/uExtent).rg;return vec2(smo
 float risen(vec2 p){return smoothstep(.3,.7,texture2D(uFog,(p-uOrigin)/uExtent).r);}
 vec3 fogged(vec3 c,vec2 f){vec3 dim=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.5)*vec3(.3,.33,.42);return mix(dim,c,f.y)*f.x;}`;
 
-/** Lines drawn on the ground: borders, the tiles in reach and the selected tile. */
-export const MARKS = /* glsl */ `
-uniform sampler2D uTiles;uniform vec2 uTileGrid,uSelected;uniform vec3 uCivs[${MAX_CIVS}];
+/** What is on each tile: owner, whether it is in reach, and whether it holds a city. */
+export const TILES = /* glsl */ `
+uniform sampler2D uTiles;uniform vec2 uTileGrid;
 vec2 hexOf(vec2 p){float r=p.y/1.5,q=p.x/1.7320508-r*.5;vec3 c=vec3(q,-q-r,r),R=floor(c+.5),d=abs(R-c);if(d.x>d.y&&d.x>d.z)R.x=-R.y-R.z;else if(d.y<=d.z)R.z=-R.x-R.y;return R.xz;}
 vec2 hexCentre(vec2 h){return vec2(1.7320508*(h.x+h.y*.5),1.5*h.y);}
 vec4 tileAt(vec2 h){float c=h.x+(h.y-mod(h.y,2.))*.5;if(c<0.||h.y<0.||c>=uTileGrid.x||h.y>=uTileGrid.y)return vec4(0.);return floor(texelFetch(uTiles,ivec2(int(c+.5),int(h.y+.5)),0)*255.+.5);}
+`;
+
+/** Lines drawn on the ground: borders, the tiles in reach and the selected tile. */
+export const MARKS = /* glsl */ `${TILES}
+uniform vec2 uSelected;uniform vec3 uCivs[${MAX_CIVS}];
 vec4 marksAt(vec2 h,vec2 at,float edge,out vec3 glow){
  vec4 here=tileAt(h);vec3 c=vec3(0.);float a=0.;glow=vec3(0.);
  vec2 steps[6]=vec2[6](vec2(1,0),vec2(0,1),vec2(-1,1),vec2(-1,0),vec2(0,-1),vec2(1,-1));

@@ -9,6 +9,8 @@ https://kenpeterson2112.github.io/eras/
 | --- | --- |
 | `data/` | Every number and list you might want to tune |
 | `src/rules/` | The game itself, with no screen code |
+| `src/players/` | Computer rivals, who send the same commands a person does |
+| `src/saves/` | Saving and loading, in the browser's own storage |
 | `src/world/` | The 3D world, drawn from what the player can see |
 | `src/screens/` | React screens |
 | `tests/` | Rule checks |
@@ -16,6 +18,12 @@ https://kenpeterson2112.github.io/eras/
 
 The rules never import anything from the world or the screens. `tests/boundaries.test.ts` checks that
 on every change, and the rules are also compiled with no browser types.
+
+Everything a player does is a command (`src/rules/commands.ts`). The rules check it and hand back the
+next state of the game, so the same setup and commands always replay to the same game.
+
+The game saves after every command and keeps the start of the last five turns. When `GameState` changes
+shape, raise `SAVE_VERSION` in `src/saves/format.ts` and add an upgrade step there.
 
 ## Changing a number
 

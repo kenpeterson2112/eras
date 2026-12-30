@@ -89,6 +89,11 @@ function checkReferences(c: ContentFiles): Issue[] {
     if (!terrain.has(id))
       issues.push({ file: 'map', path: ['starts', 'tileValue', id], message: `no terrain called "${id}"` });
 
+  c.rules.cities.cannotFoundOn.forEach((id, i) => {
+    if (!terrain.has(id))
+      issues.push({ file: 'rules', path: ['cities', 'cannotFoundOn', i], message: `no terrain called "${id}"` });
+  });
+
   const openings = unique('setup', 'openings', c.setup.openings);
   const { defaults } = c.setup;
   if (!openings.has(defaults.opening))

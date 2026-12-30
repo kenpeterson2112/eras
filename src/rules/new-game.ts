@@ -9,7 +9,7 @@ import type { GameState, Setup } from './state.ts';
 import { canStandOn } from './units/movement.ts';
 import { stackLimit } from './units/stacking.ts';
 
-export const defaultSetup = (seed: string): Setup => ({ ...content.setup.defaults, seed });
+export const defaultSetup = (seed: string): Setup => ({ ...content.setup.defaults, realm: '', seed });
 
 /** Starts a game. Pass the map if it has already been made for a preview. */
 export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState {
@@ -23,11 +23,14 @@ export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState 
   const starts = shuffled(pickStarts(map, leaders.length), roll);
   if (!starts.length) throw new Error('This map has no land to start on.');
 
-  const state: GameState = { setup, turn: 1, map, civs: [], cities: [], units: [] };
+  const state: GameState = {
+    setup, turn: 1, active: 0, nextId: 0, map, civs: [], cities: [], units: [], history: [],
+  };
   starts.forEach((start, civ) => {
-    state.civs.push({ id: civ, leader: leaders[civ].id, era: content.eras[0].id, explored: [] });
+    const realm = (civ === 0 && setup.realm.trim()) || leaders[civ].realm;
+    state.civs.push({ id: civ, leader: leaders[civ].id, realm, era: content.eras[0].id, explored: [] });
     if (opening.city)
-      state.cities.push({ id: state.cities.length, civ, name: leaders[civ].capital, tile: start, size: 1 });
+      state.cities.push({ id: state.nextId++, civ, name: leaders[civ].capital, tile: start, size: 1 });
   });
   starts.forEach((start, civ) => {
     for (const type of opening.onStart) addUnit(state, civ, type, start);
@@ -45,7 +48,7 @@ export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState 
 function addUnit(state: GameState, civ: number, type: string, tile: number) {
   const { moves } = unitType(type);
   state.units.push({
-    id: state.units.length,
+    id: state.nextId++,
     civ,
     type,
     tile,
