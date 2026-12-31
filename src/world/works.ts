@@ -6,11 +6,14 @@ import { hasRoad } from '../rules/units/movement.ts';
 import { Copies } from './instances.ts';
 import type { Landscape } from './landscape.ts';
 import { place } from './models/kit.ts';
-import { barbarianCamp, bridge, discoveryHut, farmhouse, mineHead } from './models/works.ts';
+import { barbarianCamp, bridge, discoveryHut, farmhouse, fence, mineHead, sheaf } from './models/works.ts';
 
 const MODELS: Record<string, BufferGeometry> = { farm: farmhouse, mine: mineHead };
 
-/** Farmhouses, mines, bridges, huts and barbarian camps. The fields and roads themselves are painted on the ground. */
+/** Where sheaves stand on a farm, out from its middle. */
+const SHEAVES = [[0.62, 0.1], [0.5, 0.36], [-0.56, 0.2], [-0.38, 0.5], [0.12, 0.62], [0.3, -0.5], [-0.66, -0.12]];
+
+/** Farms, mines, bridges, huts and barbarian camps. The fields and roads themselves are painted on the ground. */
 export function buildWorks(view: PlayerView, land: Landscape, material: MeshStandardMaterial): Group {
   const { map, works } = view;
   const copies = new Copies();
@@ -23,8 +26,22 @@ export function buildWorks(view: PlayerView, land: Landscape, material: MeshStan
         const x = cx + Math.cos(angle) * 0.6;
         const z = cz + Math.sin(angle) * 0.6;
         if (land.heightAt(x, z) < 0.05 || (map.riverEdges[tile] && land.riverAt(x, z) < 0.16)) continue;
-        copies.add(MODELS[improvement], place(x, land.heightAt(x, z) - 0.02, z, 0.35, 1.25));
+        copies.add(MODELS[improvement], place(x, land.heightAt(x, z) - 0.02, z, 0.35, 1.5));
         break;
+      }
+    }
+    if (improvement === 'farm') {
+      const dry = (x: number, z: number) => land.heightAt(x, z) > 0.05 && !(map.riverEdges[tile] && land.riverAt(x, z) < 0.12);
+      for (const [dx, dz] of SHEAVES)
+        if (dry(cx + dx, cz + dz)) copies.add(sheaf, place(cx + dx, land.heightAt(cx + dx, cz + dz) - 0.01, cz + dz, dx * 9, 1.3));
+      // Fences on the sides that do not join another farm, with the road left open.
+      for (let direction = 0; direction < 6; direction++) {
+        const next = neighbour(map, tile, direction);
+        if (next < 0 || works[next]?.improvement === 'farm' || (road && hasRoad(view, next))) continue;
+        const to = tileCentre(map, next);
+        const [dx, dz] = [to.x - cx, to.z - cz];
+        const [x, z] = [cx + dx * 0.45, cz + dz * 0.45];
+        if (dry(x, z)) copies.add(fence, place(x, land.heightAt(x, z) - 0.02, z, Math.atan2(dx, dz), 1.2));
       }
     }
     if (!road || !map.riverEdges[tile]) continue;

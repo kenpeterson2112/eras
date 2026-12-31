@@ -65,19 +65,21 @@ export function useGame() {
     [put],
   );
 
+  /** Carries out a command. Gives the game as it is after that, or nothing if it was refused. */
   const send = useCallback(
-    (command: Command) => {
+    (command: Command): Playing | undefined => {
       const now = latest.current;
       if (!now) return;
       const result = applyCommand(now.game, PLAYER, command);
       if (!result.ok) {
         put({ ...now, events: [], refused: result.reason });
-        return;
+        return undefined;
       }
       const rivals = playRivals(result.state, PLAYER);
       const next = { id: now.id, game: rivals.state, events: [...result.events, ...rivals.events] };
       put(next);
       save(next, command.type === 'end-turn');
+      return next;
     },
     [put, save],
   );

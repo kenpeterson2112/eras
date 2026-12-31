@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameEvent } from '../src/rules/commands.ts';
 import { playerView } from '../src/rules/sight.ts';
-import { describe as tell, discoveries } from '../src/screens/words.ts';
+import { describe as tell, discoveries, finished } from '../src/screens/words.ts';
 import { BARBARIANS } from '../src/rules/state.ts';
 import { toPlay } from '../src/screens/fights.ts';
 import { city, drawn, gameOn, unit } from './drawn.ts';
@@ -18,6 +18,30 @@ it('gives the player\'s own discoveries a window, and leaves them out of the mes
   ];
   expect(discoveries(events, view).map(({ title }) => title)).toEqual(['25 gold', 'Archers', 'Thebes']);
   expect(tell(events, view)).toEqual([]);
+});
+
+it('says little when a turn passes, and leaves what cities finish to their own screens', () => {
+  const home = city(4);
+  const [ours, foe] = [unit('warriors', 3), unit('warriors', 2, BARBARIANS)];
+  const view = playerView(gameOn(drawn('ggggggggg'), [ours], [home]), 0);
+  const built = { type: 'built', civ: 0, city: home.id } as const;
+  const fight = { type: 'battle', from: 2, tile: 3, blows: [true], promoted: false, attacker: foe, defender: ours } as const;
+  const passed: GameEvent[] = [
+    { ...built, item: { kind: 'unit', id: 'warriors' } },
+    { ...built, item: { kind: 'building', id: 'granary' } },
+    { ...built, item: { kind: 'repair', id: 'palisade' } },
+    { ...built, civ: 1, city: 99, item: { kind: 'building', id: 'granary' } },
+    { type: 'resized', civ: 0, city: home.id, size: 2, grew: true },
+    { type: 'improved', civ: 0, tile: 5, improvement: 'farm', levelled: false },
+    { type: 'era-began', civ: 1, era: 'classical' },
+    { ...fight, blows: [...fight.blows], won: false },
+    { type: 'turn-began', civ: 0, turn: 2 },
+  ];
+  expect(tell(passed, view)).toEqual([]);
+  expect([...finished(passed, view)]).toEqual([[home.id, ['Granary finished', 'Palisade repaired']]]);
+  // Bad news is still told.
+  expect(tell([...passed, { ...fight, blows: [...fight.blows], won: true }], view)).toEqual([expect.stringMatching(/lost to the barbarian warriors/)]);
+  expect(tell([...passed, { type: 'robbed', civ: 0, city: home.id, wood: 3, ore: 0, lost: 0 }], view)).toEqual([expect.stringMatching(/^Raiders reached Thebes/)]);
 });
 
 it('acts out the player\'s own fights, and ends one with its winner taking the ground', () => {

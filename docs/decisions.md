@@ -135,6 +135,11 @@ Assumed:
   unit to order always waits for the button. Assumed: it also waits while a city has nothing to build or a panel is open, and the
   browser remembers the choice.
 - What a discovery hut gives is shown in a window of its own (Ken, Dec 31).
+- When a turn passes, only tech discoveries are told, and the game goes to the screen of each city that finished something other than
+  a unit, one after another, before the units (Ken, Dec 31). Assumed: repairs count as finished, a new era still gets its window, and
+  two pieces of bad news are still told: a raid on a city, and troops lost to an attack. Answers to the player's own orders stay.
+- Farms, mines and roads are drawn to be seen at a glance (Ken, Dec 31): red roofs, sheaves and fences, a tall hoist over each mine
+  and ore on the ground, and pale roads with dark edges.
 - Two cities that reach the same tile can swap it at any time, for free (Ken, Dec 31). The map names the city that works it, and one
   tap gives it to the other.
 - Fights are acted out on the map with the camera a little closer (Ken, Dec 31). Each blow shown is a round the rules rolled. The result

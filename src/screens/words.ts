@@ -1,7 +1,7 @@
 import { itemType } from '../rules/cities/build.ts';
 import type { Yield } from '../rules/cities/yields.ts';
 import type { GameEvent } from '../rules/commands.ts';
-import { buildingType, content, improvementType, techType, unitType } from '../rules/content/index.ts';
+import { buildingType, content, unitType } from '../rules/content/index.ts';
 import type { Tech, TechLink } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import { BARBARIANS } from '../rules/state.ts';
@@ -75,12 +75,30 @@ export const discoveries = (events: GameEvent[], view: PlayerView) =>
     return [{ title: `${event.gold} gold`, text: 'The people of the hut welcome us with a gift.' }];
   });
 
-/** What just happened to the player, most pressing first. Rivals' business stays theirs. Huts are left to `discoveries`, and what we learn to a window of its own. */
+/** What the player's cities finished as the turn passed, other than units, by city. */
+export function finished(events: GameEvent[], view: PlayerView): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const event of events)
+    if (event.type === 'built' && event.civ === view.civ && event.item.kind !== 'unit')
+      out.set(event.city, [...(out.get(event.city) ?? []), event.item.kind === 'repair' ? `${itemType(event.item).name} repaired` : `${itemType(event.item).name} finished`]);
+  return out;
+}
+
+/** All that is said when a turn passes, as the rest can be seen on the map: a raid, and troops lost while others played. */
+const toldEachTurn = (event: GameEvent, civ: number) =>
+  event.type === 'robbed' || (event.type === 'battle' && event.won && event.defender.civ === civ);
+
+/**
+ * What just happened to the player, most pressing first. Rivals' business stays theirs. Huts are left to `discoveries`,
+ * what we learn to a window of its own, and what cities finish to their own screens.
+ */
 export function describe(events: GameEvent[], view: PlayerView): string[] {
   const nameOf = (id: number) => view.cities.find((city) => city.id === id)?.name ?? 'A city';
   const unitName = (id: number) => unitType(view.units.find((unit) => unit.id === id)!.type).name;
   const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : ['battle', 'shot', 'halted', 'woken', 'explored'].includes(event.type) ? 1 : 2);
-  const out = [...events]
+  const passed = events.some((event) => event.type === 'turn-began');
+  const out = events
+    .filter((event) => !passed || toldEachTurn(event, view.civ))
     .sort((a, b) => pressing(a) - pressing(b))
     .flatMap((event): string[] => {
       if (event.type === 'battle' || event.type === 'shot') return report(event, view.civ);
@@ -89,12 +107,7 @@ export function describe(events: GameEvent[], view: PlayerView): string[] {
         return event.stopped && view.units.some((unit) => unit.id === event.unit && unit.civ === view.civ)
           ? ['Something was in the way, so the move stopped early.']
           : [];
-      if (event.civ !== view.civ) {
-        if (event.type === 'era-began') return [`Another realm has entered the ${content.eras.find(({ id }) => id === event.era)!.name} era.`];
-        if (event.type === 'discovered' && event.first)
-          return [`Another realm is the first to link ${event.link!.map((id) => techType(id).name).join(' and ')}.`];
-        return [];
-      }
+      if (event.civ !== view.civ) return [];
       if (event.type === 'sent') return [`${unitName(event.unit)} will get there in ${count(event.turns, 'turn')}.`];
       if (event.type === 'woken') return [`${unitName(event.unit)} on sentry can see barbarians.`];
       if (event.type === 'explored') return [`${unitName(event.unit)} has explored everything it can walk to.`];
@@ -103,14 +116,6 @@ export function describe(events: GameEvent[], view: PlayerView): string[] {
       if (event.type === 'robbed') return [robbed(event, nameOf(event.city))];
       if (event.type === 'camp-cleared')
         return [`Camp cleared. We found ${event.gold} gold there.${event.promoted ? ' Our troops are veterans now.' : ''}`];
-      if (event.type === 'built')
-        return event.item.kind === 'repair'
-          ? [`${nameOf(event.city)} repaired its ${itemType(event.item).name}.`]
-          : [`${nameOf(event.city)} finished ${itemType(event.item).name}.`];
-      if (event.type === 'resized')
-        return [event.grew ? `${nameOf(event.city)} grew to size ${event.size}.` : `${nameOf(event.city)} is starving, and shrank to size ${event.size}.`];
-      if (event.type === 'improved')
-        return [`${improvementType(event.improvement).name} finished.${event.levelled ? ' The workers got better at their job.' : ''}`];
       return [];
     });
   return out.length > MOST_MESSAGES ? [...out.slice(0, MOST_MESSAGES - 1), `And ${out.length - MOST_MESSAGES + 1} more.`] : out;
