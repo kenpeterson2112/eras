@@ -39,7 +39,7 @@ function busy(view: PlayerView, unit: Unit): string {
       ? `Working the ${improvementType(works.improvement).name.toLowerCase()} until moved.`
       : 'Staying here until moved.';
   const { name } = improvementType(unit.job!);
-  return `Building a ${name.toLowerCase()}, ${count(turnsToImprove(view.works, unit, unit.job!), 'turn')} left.`;
+  return `Building a ${name.toLowerCase()}, ${count(turnsToImprove(view, unit, unit.job!), 'turn')} left.`;
 }
 
 export function TilePanel({ view, civs, tile, unit, workedBy, onUnit, onClose, children }: Props) {
@@ -125,7 +125,7 @@ export function TilePanel({ view, civs, tile, unit, workedBy, onUnit, onClose, c
             strength(unit.type, unit.veteran).toLowerCase(),
             unit.veteran > 0 && 'veterans',
             unitType(unit.type).improvesLand && `level ${workerLevel(unit)}`,
-            `${unit.movesLeft} of ${unitType(unit.type).moves} moves left`,
+            `${unit.movesLeft} of ${Math.max(unit.movesLeft, unitType(unit.type).moves)} moves left`,
           ])}
           . {(unit.job || unit.goal !== undefined) && busy(view, unit)}
         </p>

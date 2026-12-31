@@ -59,14 +59,15 @@
     "citizensLost": 1
   },
   "huts": {
-    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). How many are within a walk of each start, and how long that walk is, are assumed. Research joins the gifts in stage 5, and its 15 is counted as gold until then",
+    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). How many are within a walk of each start, and how long that walk is, are assumed. The beakers are assumed",
     "landPerHut": { "none": null, "few": 100, "normal": 60, "many": 35 },
     "nearStarts": { "none": 0, "few": 1, "normal": 2, "many": 3 },
     "walk": 9,
     "fromStarts": 4,
     "apart": 3,
-    "gifts": { "gold": 55, "unit": 35, "settlement": 10 },
+    "gifts": { "gold": 40, "research": 15, "unit": 35, "settlement": 10 },
     "gold": 25,
+    "beakers": 20,
     "units": ["scout", "warriors", "archers", "horsemen"]
   },
   "repairs": {
@@ -119,9 +120,15 @@
     "levelsAt": [3, 8, 16]
   },
   "research": {
-    "source": "Design doc: Leaving an era; Catch-up bonus (decided, caps pending)",
+    "source": "Design doc: Leaving an era; Catch-up bonus (decided, caps pending); queue of three (decided). The era checklist was agreed with Ken (Dec 31). Science is set so a tech takes about 5 to 6 turns early on (Ken, Dec 31). The cascade is assumed",
+    "queue": 3,
+    "science": { "capital": 5.5, "perCity": 0.5, "perCitizen": 0.1 },
+    "cascade": { "2": 0.03, "3": 0.06, "4": 0.1 },
     "eraExitLevelOnEveryFace": 2,
     "eraExitBeakerShare": 0.75,
+    "eraExitUnits": 6,
+    "eraExitBuildings": 6,
+    "eraExitImprovements": 4,
     "catchUpPerDiscovery": 0.1,
     "catchUpCap": 0.3,
     "catchUpCapWithLibrary": 0.5,

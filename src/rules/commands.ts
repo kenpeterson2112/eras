@@ -6,6 +6,7 @@ import { attack, whyNotAttack } from './combat/battle.ts';
 import { content, unitType } from './content/index.ts';
 import type { Focus, Gift } from './content/index.ts';
 import { addCity } from './create.ts';
+import { whyNotQueue } from './research/learn.ts';
 import { lookAround, playerView } from './sight.ts';
 import type { City, GameState, Item, Unit } from './state.ts';
 import { endTurn } from './turn.ts';
@@ -43,6 +44,8 @@ export type Command =
   | { type: 'focus'; city: number; focus: Focus }
   /** Tells a citizen to work a tile, or lets them choose again if they were already told. */
   | { type: 'pin'; city: number; tile: number }
+  /** Lines up techs to research, the first one now. Beakers already put into any other are kept. */
+  | { type: 'research'; queue: string[] }
   | { type: 'end-turn' };
 
 /** One of the two in a fight as it began. It may not have lived through it. */
@@ -76,7 +79,10 @@ export type GameEvent =
   | { type: 'improved'; civ: number; tile: number; improvement: string; levelled: boolean }
   | ({ type: 'battle'; won: boolean } & Clash)
   | ({ type: 'shot'; damage: number } & Clash)
-  | { type: 'hut-opened'; civ: number; tile: number; gift: Gift; gold?: number; unit?: string; city?: number }
+  | { type: 'hut-opened'; civ: number; tile: number; gift: Gift; gold?: number; beakers?: number; unit?: string; city?: number }
+  /** A realm learned a tech. `next` is what it researches now, and `link` the pair this completed. `first` means nobody had won the era's contested link before. */
+  | { type: 'discovered'; civ: number; tech: string; next?: string; link?: [string, string]; first: boolean }
+  | { type: 'era-began'; civ: number; era: string }
   | { type: 'camp-cleared'; civ: number; unit: number; tile: number; gold: number; promoted: boolean }
   /** Raiders reached a city with nobody to defend it. */
   | { type: 'robbed'; civ: number; city: number; wood: number; ore: number; lost: number; building?: string }
@@ -90,6 +96,7 @@ export function applyCommand(state: GameState, civ: number, command: Command): R
   const next: GameState = {
     ...state,
     civs: state.civs.map((c) => ({ ...c })),
+    research: [...state.research],
     cities: state.cities.map((c) => ({
       ...c, pins: [...c.pins], buildings: [...c.buildings], damaged: [...c.damaged], projects: c.projects.map((p) => ({ ...p })),
     })),
@@ -106,6 +113,12 @@ export function applyCommand(state: GameState, civ: number, command: Command): R
 /** Changes `state`, which is already a copy. Returns the events, or the reason it is not allowed. */
 function run(state: GameState, civ: number, command: Command): GameEvent[] | string {
   if (command.type === 'end-turn') return endTurn(state);
+  if (command.type === 'research') {
+    const reason = whyNotQueue(state.research[civ], state.civs[civ].era, command.queue);
+    if (reason) return reason;
+    state.research[civ] = { ...state.research[civ], queue: [...command.queue] };
+    return [];
+  }
   if ('city' in command) {
     const city = state.cities.find((c) => c.id === command.city && c.civ === civ);
     return city ? (manage(state, city, command) ?? []) : 'That city is not yours to command.';

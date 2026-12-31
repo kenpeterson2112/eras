@@ -15,8 +15,9 @@ import { nextWaiting } from '../src/rules/units/waiting.ts';
 import { playRivals } from '../src/players/rivals.ts';
 import { openRecord } from '../src/saves/format.ts';
 import { describe as tell } from '../src/screens/words.ts';
-import { city, drawn, gameOn, unit } from './drawn.ts';
+import { city, drawn, gameOn, knowing, unit } from './drawn.ts';
 
+const PLAIN = { research: [knowing(), knowing()] };
 const field = () => drawn('ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg');
 const at = (row: number, column: number) => row * 9 + column;
 const foe = (type: string, tile: number, extra: Partial<Unit> = {}): Unit => ({ ...unit(type, tile, BARBARIANS), ...extra });
@@ -82,8 +83,8 @@ describe('odds', () => {
   it('ignores a damaged Palisade', () => {
     const guard = unit('warriors', at(2, 4));
     const walls = { ...city(at(2, 4)), buildings: ['palisade'] };
-    expect(defenseOf({ cities: [walls] }, guard, foe('warriors', 0))).toBe(1.5);
-    expect(defenseOf({ cities: [{ ...walls, damaged: ['palisade'] }] }, guard, foe('warriors', 0))).toBe(1);
+    expect(defenseOf({ ...PLAIN, cities: [walls] }, guard, foe('warriors', 0))).toBe(1.5);
+    expect(defenseOf({ ...PLAIN, cities: [{ ...walls, damaged: ['palisade'] }] }, guard, foe('warriors', 0))).toBe(1);
   });
 });
 
@@ -342,7 +343,7 @@ describe('discovery huts', () => {
       }
   });
 
-  it('give gold, a unit or a settlement to the first to arrive, and are gone', () => {
+  it('give gold, research, a unit or a settlement to the first to arrive, and are gone', () => {
     const seen = new Set<string>();
     for (let rolls = 0; rolls < 60; rolls++) {
       const scout = unit('scout', at(2, 6));
@@ -352,10 +353,11 @@ describe('discovery huts', () => {
       const event = events.find((e) => e.type === 'hut-opened')!;
       seen.add(event.gift);
       if (event.gift === 'gold') expect(state.civs[0].gold).toBe(25);
+      if (event.gift === 'research') expect(state.research[0].spare).toBe(20);
       if (event.gift === 'unit') expect(state.units).toHaveLength(2);
       if (event.gift === 'settlement') expect(state.cities[1]).toMatchObject({ tile: at(2, 7), civ: 0, size: 1 });
     }
-    expect([...seen].sort()).toEqual(['gold', 'settlement', 'unit']);
+    expect([...seen].sort()).toEqual(['gold', 'research', 'settlement', 'unit']);
   });
 });
 

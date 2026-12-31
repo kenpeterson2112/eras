@@ -61,7 +61,8 @@ describe('the Ancient tech tree', () => {
     }
   });
 
-  it('adds up to the beaker total in the draft', () => {
-    expect(ancient.reduce((sum, t) => sum + t.beakers, 0)).toBe(4 * (32 + 32 + 48 + 48 + 60 + 76 + 96));
+  it('adds up to the same beaker total on every face', () => {
+    for (const face of FACES)
+      expect(ancient.filter((t) => t.face === face).map((t) => t.beakers)).toEqual([32, 32, 64, 64, 80, 100, 125]);
   });
 });

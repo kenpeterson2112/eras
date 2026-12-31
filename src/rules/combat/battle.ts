@@ -4,6 +4,7 @@ import { content, unitType } from '../content/index.ts';
 import type { GameEvent } from '../commands.ts';
 import { distance, tilesWithin } from '../map/hex.ts';
 import { rollFor } from '../random.ts';
+import { isFor, perksOf, total } from '../research/perks.ts';
 import type { Fog } from '../sight.ts';
 import { BARBARIANS } from '../state.ts';
 import type { GameState, Unit } from '../state.ts';
@@ -13,7 +14,7 @@ import { stackLimit } from '../units/stacking.ts';
 import { canFight, learn } from '../units/veterans.ts';
 
 /** What a fight is worked out from. With fog, only what the civ can see right now can be attacked. */
-type Board = Pick<GameState, 'map' | 'cities' | 'units'> & { fog?: Fog[] };
+type Board = Pick<GameState, 'map' | 'cities' | 'units' | 'research'> & { fog?: Fog[] };
 
 /** Whether two sides fight each other. Realms are at peace until they can declare war. */
 export const atWar = (a: number, b: number) => a !== b && (a === BARBARIANS || b === BARBARIANS);
@@ -22,7 +23,7 @@ export const attackOf = (unit: Unit) =>
   canFight(unit) ? unitType(unit.type).attack + unit.veteran * content.rules.veterans.attackPerLevel : 0;
 
 /** A unit's defense where it stands, against one kind of attacker. */
-export function defenseOf(board: Pick<Board, 'cities'>, unit: Unit, attacker: Unit): number {
+export function defenseOf(board: Pick<Board, 'cities' | 'research'>, unit: Unit, attacker: Unit): number {
   const { combat, veterans } = content.rules;
   const type = unitType(unit.type);
   const city = cityAt(board, unit.tile);
@@ -33,6 +34,7 @@ export function defenseOf(board: Pick<Board, 'cities'>, unit: Unit, attacker: Un
     // Archers only gain from walls and rooftops.
     if (city) base = Math.max(base, combat.archerDefenseFortifiedInCity);
   } else if (fortified) bonus += combat.fortifyBonus;
+  if (fortified) base += total(perksOf(board, unit.civ, 'dig-in'), ({ who, defense }) => (isFor(who, type) ? defense : 0));
   if (city) bonus += Math.max(0, ...workingBuildings(city).map((building) => building.defense ?? 0));
   if (type.doubleDefenseAgainst === unitType(attacker.type).kind) base *= 2;
   return (base + unit.veteran * veterans.defensePerLevel) * (1 + bonus);
@@ -123,7 +125,8 @@ export function attack(state: GameState, unit: Unit, tile: number): GameEvent[] 
   const won = unit.hitPoints > 0;
   const [winner, loser] = won ? [unit, target] : [target, unit];
   state.units = state.units.filter((other) => other !== loser);
-  const events: GameEvent[] = [{ type: 'battle', ...between, blows, won, promoted: learn(state, winner, veterans.pointsPerWin) }];
+  const held = won ? 0 : total(perksOf(state, winner.civ, 'hold-off'), ({ points }) => points);
+  const events: GameEvent[] = [{ type: 'battle', ...between, blows, won, promoted: learn(state, winner, veterans.pointsPerWin + held) }];
   // The winner takes the ground, unless that would leave a city open or the ground is a city.
   const empty = !state.units.some((other) => other.tile === tile && other.civ !== unit.civ);
   const holds = !!cityAt(state, unit.tile) || !!cityAt(state, tile);
@@ -139,9 +142,16 @@ export function attack(state: GameState, unit: Unit, tile: number): GameEvent[] 
 /** One turn of rest for a side's units. Changes `state`. */
 export function heal(state: GameState, civ: number) {
   const { hitPoints, healInOpen, healFortified, healInCity } = content.rules.combat;
+  const perks = perksOf(state, civ, 'heal');
   for (const unit of state.units) {
     if (unit.civ !== civ) continue;
-    const rest = cityAt(state, unit.tile) ? healInCity : unit.job === 'fortify' ? healFortified : healInOpen;
-    unit.hitPoints = Math.min(hitPoints, unit.hitPoints + rest);
+    const city = cityAt(state, unit.tile);
+    const rest = city ? healInCity : unit.job === 'fortify' ? healFortified : healInOpen;
+    const buildings = city ? workingBuildings(city).map(({ id }) => id) : [];
+    const more = perks.filter(
+      ({ where, who, building }) =>
+        (where === 'city') === !!city && isFor(who, unitType(unit.type)) && (!building || buildings.includes(building)),
+    );
+    unit.hitPoints = Math.min(hitPoints, unit.hitPoints + rest + total(more, ({ amount }) => amount));
   }
 }

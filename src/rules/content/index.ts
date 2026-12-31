@@ -15,6 +15,7 @@ import wonders from '../../../data/wonders.json' with { type: 'json' };
 import { checkContent } from './check.ts';
 
 export type * from './schema.ts';
+export { FACES } from './schema.ts';
 
 function load() {
   const result = checkContent({
@@ -50,6 +51,7 @@ const terrainById = new Map(content.terrain.map((t) => [t.id, t]));
 const unitById = new Map(content.units.map((u) => [u.id, u]));
 const buildingById = new Map(content.buildings.map((b) => [b.id, b]));
 const improvementById = new Map(content.improvements.map((i) => [i.id, i]));
+const techById = new Map(content.techs.map((t) => [t.id, t]));
 const leaderById = new Map(content.leaders.map((l) => [l.id, l]));
 
 function find<T>(rows: Map<string, T>, id: string): T {
@@ -61,4 +63,5 @@ export const terrainType = (id: string) => find(terrainById, id);
 export const unitType = (id: string) => find(unitById, id);
 export const buildingType = (id: string) => find(buildingById, id);
 export const improvementType = (id: string) => find(improvementById, id);
+export const techType = (id: string) => find(techById, id);
 export const leaderOf = (id: string) => find(leaderById, id);
