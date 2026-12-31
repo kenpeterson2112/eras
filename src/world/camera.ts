@@ -6,6 +6,8 @@ const NEAREST = 5;
 const FARTHEST = 72;
 /** How far a finger may wander and still count as a tap, in pixels. */
 const TAP_SLOP = 8;
+/** How long a finger rests on one spot before it counts as a hold, in milliseconds. */
+const HOLD = 450;
 
 interface Aim {
   x: number;
@@ -28,6 +30,8 @@ export class CameraRig {
   private covered = { now: 0, goal: 0 };
   private canvas: HTMLCanvasElement;
   private onTap: (x: number, y: number) => void;
+  private onHold: (x: number, y: number) => void;
+  private holding?: ReturnType<typeof setTimeout>;
   private fingers = new Map<number, { x: number; y: number }>();
   private pinch?: { length: number; angle: number };
   private moved = 0;
@@ -35,9 +39,10 @@ export class CameraRig {
   private listening = new AbortController();
   private raycaster = new Raycaster();
 
-  constructor(canvas: HTMLCanvasElement, onTap: (x: number, y: number) => void) {
+  constructor(canvas: HTMLCanvasElement, onTap: (x: number, y: number) => void, onHold: (x: number, y: number) => void) {
     this.canvas = canvas;
     this.onTap = onTap;
+    this.onHold = onHold;
     const { signal } = this.listening;
     canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     canvas.addEventListener('pointerdown', this.press, { signal });
@@ -65,6 +70,7 @@ export class CameraRig {
   }
 
   dispose() {
+    clearTimeout(this.holding);
     this.listening.abort();
   }
 
@@ -159,6 +165,14 @@ export class CameraRig {
     // A second finger means this is no longer a tap.
     this.moved = this.fingers.size === 1 ? 0 : TAP_SLOP;
     this.pinch = undefined;
+    clearTimeout(this.holding);
+    const { offsetX: x, offsetY: y } = e;
+    if (this.fingers.size === 1 && e.button === 0)
+      this.holding = setTimeout(() => {
+        // Lifting the finger afterwards is not a tap as well.
+        this.moved = TAP_SLOP;
+        this.onHold(x, y);
+      }, HOLD);
   };
 
   private drag = (e: PointerEvent) => {
@@ -169,6 +183,7 @@ export class CameraRig {
       const travelled = Math.hypot(to.x - from.x, to.y - from.y);
       if (this.moved < TAP_SLOP && travelled < TAP_SLOP) return;
       this.moved = TAP_SLOP;
+      clearTimeout(this.holding);
       if (e.buttons & 2 || e.shiftKey) this.goal.yaw -= (to.x - from.x) * 0.006;
       else this.pan(from, to);
     }
@@ -202,6 +217,7 @@ export class CameraRig {
 
   private lift = (e: PointerEvent) => {
     if (!this.fingers.delete(e.pointerId)) return;
+    clearTimeout(this.holding);
     this.pinch = undefined;
     if (e.type === 'pointerup' && this.moved < TAP_SLOP && !this.fingers.size) this.onTap(e.offsetX, e.offsetY);
   };

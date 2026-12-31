@@ -1,10 +1,11 @@
 {
   "movement": {
-    "source": "Design doc: Terrain movement costs, Zone of control (decided). Letting a rested unit always take one step is assumed, as a unit with 1 move could never enter a forest otherwise",
+    "source": "Design doc: Terrain movement costs, Zone of control (decided). Letting a rested unit always take one step is assumed, as a unit with 1 move could never enter a forest otherwise. How near enemies end a trip of many turns is assumed",
     "riverCrossing": 1,
     "road": 0.5,
     "firstStepAlwaysAllowed": true,
-    "enemyNeighbourEndsMove": true
+    "enemyNeighbourEndsMove": true,
+    "tripsStopNearEnemies": 2
   },
   "stacking": {
     "source": "Design doc: Stacking (proposal), Naval movement (decided). Limits by terrain are in terrain.json",

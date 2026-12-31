@@ -160,6 +160,7 @@ const rules = z.strictObject({
     road: z.number().positive(),
     firstStepAlwaysAllowed: z.boolean(),
     enemyNeighbourEndsMove: z.boolean(),
+    tripsStopNearEnemies: z.number().int().positive(),
   }),
   stacking: z.strictObject({ source: text, fort: positive, city: positive, homeWaters: positive }),
   yields: z.strictObject({ source: text, riverFood: whole }),

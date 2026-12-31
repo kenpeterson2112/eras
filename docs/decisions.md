@@ -91,6 +91,10 @@ Assumed:
 - Only scouts can enter mountains (Dec 30). Which units may enter a terrain is `onlyFor` in `terrain.json`.
 - Units take turns by themselves: any made this turn first, then oldest to newest. When one is done or put away, the next that can move is picked and
   the map centres on it. Units told to stay or busy working are skipped.
+- Go to (Ken, Dec 31): hold a tile to send the picked unit there, over as many turns as it takes. It goes on by itself as each turn
+  begins, and the unit cycle skips it. Assumed: land nobody has seen counts as open ground until the unit gets there, and a trip
+  ends when raiders come within 2 tiles or there is no way on. Any other order ends it too.
+- A galley can enter any coastal tile that has been seen, whether or not the land beside it has (Ken, Dec 31).
 - Land is broken into patches: small woods, lines of hills, and more rivers. The coasts are still Map forge's.
 - Every start has at least 5 grassland or plains, 3 forest and 3 hills in reach of its first city. A few tiles are changed
   before the game begins where that is not so. The numbers are `starts.needs` in `map.json`.

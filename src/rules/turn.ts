@@ -7,6 +7,7 @@ import { feed } from './cities/growth.ts';
 import { cityYield, workedTiles } from './cities/yields.ts';
 import { lookAround } from './sight.ts';
 import type { GameState } from './state.ts';
+import { travelOn } from './units/journey.ts';
 import { workLand } from './units/workers.ts';
 
 /** What happens in a civ's lands as its turn ends: workers work, cities make things, eat and grow. */
@@ -35,5 +36,6 @@ export function endTurn(state: GameState): GameEvent[] {
     state.turn++;
   }
   for (const unit of state.units) if (unit.civ === state.active) unit.movesLeft = unitType(unit.type).moves;
+  events.push(...travelOn(state, state.active));
   return [...events, { type: 'turn-began', civ: state.active, turn: state.turn }];
 }

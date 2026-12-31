@@ -42,16 +42,31 @@ interface Walker {
   gone: number;
 }
 
+/** Moves one walker on. True once it has arrived. */
+function advance(walker: Walker, seconds: number): boolean {
+  const { figure, points, land, ashore } = walker;
+  walker.gone += seconds / SECONDS_PER_TILE;
+  const leg = Math.min(points.length - 2, Math.floor(walker.gone));
+  const along = Math.min(1, walker.gone - leg);
+  const [a, b] = [points[leg], points[leg + 1]];
+  const x = mix(a.x, b.x, along);
+  const z = mix(a.z, b.z, along);
+  const hop = ashore ? Math.abs(Math.sin(along * Math.PI * 3)) * 0.03 : 0;
+  figure.position.set(x, Math.max(0, land.heightAt(x, z)) + hop, z);
+  figure.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+  return walker.gone >= points.length - 1;
+}
+
 /** The figures on the map. Units inside a city show on its label instead. */
 export class UnitFigures {
   readonly group = new Group();
   private material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
   private afloat: Mesh[] = [];
-  private walker?: Walker;
+  private walkers: Walker[] = [];
 
   show(view: PlayerView, stacks: Stack[], colors: string[], land: Landscape) {
     this.group.clear();
-    this.walker = undefined;
+    this.walkers = [];
     this.afloat = [];
     const cities = new Set(view.cities.map((city) => city.tile));
     for (const { tile, civ, units } of stacks) {
@@ -63,30 +78,18 @@ export class UnitFigures {
     }
   }
 
-  /** Sets one unit walking along a path. The others stay as they were last shown. */
+  /** Sets one unit walking along a path, beside any others already on their way. */
   walk(unit: Unit, path: number[], color: string, view: PlayerView, land: Landscape) {
     const ashore = isLand(view.map, path[0]);
     const figure = this.figure(unit.type, color, ashore);
     const points = path.map((tile) => tileCentre(view.map, tile));
-    this.walker = { figure, points, land, ashore, gone: 0 };
+    this.walkers.push({ figure, points, land, ashore, gone: 0 });
     this.step(0);
   }
 
-  /** Moves the walker on. True once it has arrived, or if nobody is walking. */
+  /** Moves everyone walking on. True once all have arrived. */
   step(seconds: number): boolean {
-    const { walker } = this;
-    if (!walker) return true;
-    const { figure, points, land, ashore } = walker;
-    walker.gone += seconds / SECONDS_PER_TILE;
-    const leg = Math.min(points.length - 2, Math.floor(walker.gone));
-    const along = Math.min(1, walker.gone - leg);
-    const [a, b] = [points[leg], points[leg + 1]];
-    const x = mix(a.x, b.x, along);
-    const z = mix(a.z, b.z, along);
-    const hop = ashore ? Math.abs(Math.sin(along * Math.PI * 3)) * 0.03 : 0;
-    figure.position.set(x, Math.max(0, land.heightAt(x, z)) + hop, z);
-    figure.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-    return walker.gone >= points.length - 1;
+    return this.walkers.map((walker) => advance(walker, seconds)).every(Boolean);
   }
 
   private figure(type: string, color: string, ashore: boolean): Mesh {
