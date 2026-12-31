@@ -5,6 +5,7 @@ import type { Gift } from '../content/index.ts';
 import { addCity, addUnit } from '../create.ts';
 import { distance, neighbours } from '../map/hex.ts';
 import { rollFor } from '../random.ts';
+import { addBeakers } from '../research/learn.ts';
 import { lookAround } from '../sight.ts';
 import { BARBARIANS } from '../state.ts';
 import type { GameState, Unit } from '../state.ts';
@@ -16,7 +17,7 @@ import { learn } from './veterans.ts';
 export function arrive(state: GameState, unit: Unit): GameEvent[] {
   if (unit.civ === BARBARIANS) return [];
   const events: GameEvent[] = [];
-  if (state.huts.includes(unit.tile)) events.push(openHut(state, unit));
+  if (state.huts.includes(unit.tile)) events.push(...openHut(state, unit));
   const camp = state.camps.find(({ tile }) => tile === unit.tile);
   if (camp) {
     const gold = content.rules.barbarians.campGold;
@@ -35,8 +36,8 @@ function draw<K extends string>(weights: Record<K, number>, roll: number): K {
   return (entries.find(([, weight]) => (left -= weight) < 0) ?? entries[0])[0];
 }
 
-function openHut(state: GameState, { civ, tile }: Unit): GameEvent {
-  const { gifts, gold, units } = content.rules.huts;
+function openHut(state: GameState, { civ, tile }: Unit): GameEvent[] {
+  const { gifts, gold, beakers, units } = content.rules.huts;
   const roll = rollFor(state, 'hut');
   state.huts = state.huts.filter((hut) => hut !== tile);
   let gift: Gift = draw(gifts, roll());
@@ -44,19 +45,20 @@ function openHut(state: GameState, { civ, tile }: Unit): GameEvent {
   if (gift === 'settlement') {
     const city = addCity(state, civ, tile);
     lookAround(state, civ);
-    return { type: 'hut-opened', civ, tile, gift, city: city.id };
+    return [{ type: 'hut-opened', civ, tile, gift, city: city.id }];
   }
+  if (gift === 'research') return [{ type: 'hut-opened', civ, tile, gift, beakers }, ...addBeakers(state, civ, beakers)];
   if (gift === 'unit') {
     const type = units[Math.floor(roll() * units.length)];
     const spot = [tile, ...neighbours(state.map, tile)].find((at) => hasSpace(state, civ, type, at));
     if (spot !== undefined) {
       addUnit(state, civ, type, spot);
       lookAround(state, civ);
-      return { type: 'hut-opened', civ, tile, gift, unit: type };
+      return [{ type: 'hut-opened', civ, tile, gift, unit: type }];
     }
   }
   state.civs[civ].gold += gold;
-  return { type: 'hut-opened', civ, tile, gift: 'gold', gold };
+  return [{ type: 'hut-opened', civ, tile, gift: 'gold', gold }];
 }
 
 /** Villagers only join a realm that has a capital, on land where it could have founded a city itself. */

@@ -303,6 +303,10 @@ input[type='text'] {
 }
 
 /* The world */
+.map-screen {
+  /* How far down the top bar comes, with a gap below it. */
+  --bar: 118px;
+}
 .map-screen,
 .world {
   position: absolute;
@@ -474,8 +478,44 @@ input[type='text'] {
   max-width: calc(100% - 80px);
   padding: 6px 14px 6px 6px;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.top-bar > div {
+  flex: 1;
+}
+/* What is being researched, filling up as it goes. */
+.research-button {
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 12px;
+  min-height: 40px;
+  margin-right: -8px;
+  padding: 0 12px;
+  border: 1px solid rgb(127 240 255 / 0.75);
+  border-radius: 8px;
+  background:
+    linear-gradient(rgb(47 182 208 / 0.6) 0 0) 0 0 / var(--fill) 100% no-repeat,
+    rgb(5 10 50 / 0.5);
+  text-shadow: inherit;
+  transition: background-size 0.4s;
+}
+.top-bar .research-button span {
+  color: inherit;
+  font-size: 15px;
+  font-weight: 800;
+}
+.research-button small {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.research-button.wanted {
+  border: 2px solid var(--gold);
+  background: rgb(243 207 110 / 0.24);
 }
 .top-bar b {
   display: block;
@@ -614,7 +654,7 @@ input[type='text'] {
 /* What a city makes and keeps, down the left of the screen. */
 .stores {
   position: absolute;
-  top: calc(max(10px, env(safe-area-inset-top)) + 72px);
+  top: calc(max(10px, env(safe-area-inset-top)) + var(--bar));
   left: max(10px, env(safe-area-inset-left));
   display: grid;
   gap: 6px;
@@ -666,6 +706,15 @@ input[type='text'] {
 }
 /* A phone on its side has no room for a column above the panel. */
 @media (max-height: 520px) {
+  .map-screen {
+    --bar: 72px;
+  }
+  .top-bar {
+    flex-wrap: nowrap;
+  }
+  .research-button {
+    flex: 0 0 auto;
+  }
   .stores {
     grid-auto-flow: column;
   }
@@ -973,6 +1022,486 @@ input[type='text'] {
   margin-top: 18px;
   font-size: 18px;
 }
+/* A new tech. Smaller than the rest, as it comes often. */
+.tech-news {
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px 20px 18px;
+  border-color: var(--crystal);
+}
+.tech-news .eyebrow {
+  margin: 0;
+  color: var(--crystal);
+}
+.tech-news h2 {
+  font-size: 23px;
+}
+.discovery ul {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.discovery li {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(5 10 50 / 0.45);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.discovery li small {
+  display: block;
+  color: var(--mute);
+  font-weight: 600;
+}
+.discovery li.unlocks {
+  border: 1px solid var(--gold);
+  font-weight: 800;
+}
+.discovery .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.discovery .leaving {
+  position: relative;
+  overflow: hidden;
+}
+.discovery .leaving::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: #06233a;
+  transform-origin: 0 0;
+  animation: leaving var(--stays) linear forwards;
+}
+@keyframes leaving {
+  to {
+    transform: scaleX(0);
+  }
+}
+.discovery div .ask,
+.discovery .ask {
+  margin: 14px 0 8px;
+  font-weight: 800;
+}
+.picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pick {
+  min-height: 54px;
+  padding: 5px 8px;
+  border: 2px solid var(--tint);
+  border-radius: 9px;
+  background: rgb(5 10 50 / 0.5);
+  line-height: 1.2;
+  text-shadow: inherit;
+}
+.pick b,
+.pick small {
+  display: block;
+}
+.pick small {
+  color: var(--mute);
+}
+
+/* Research. Each branch keeps one colour everywhere. */
+.economic {
+  --tint: #f3cf6e;
+  --shade: #3a3416;
+}
+.military {
+  --tint: #ff8a77;
+  --shade: #3c1d22;
+}
+.logistical {
+  --tint: #5fd8c8;
+  --shade: #123a3c;
+}
+.cultural {
+  --tint: #ff9fd0;
+  --shade: #3a1a36;
+}
+.research {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, calc(50% - 480px)) max(8px, env(safe-area-inset-bottom));
+  border: 0;
+  background: #160f2c;
+  color: var(--ink);
+}
+.research[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.research > header {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px;
+}
+.research h1 {
+  font-size: 21px;
+}
+.research > header > span {
+  flex: 1;
+  color: var(--mute);
+  font-size: 14px;
+  text-align: right;
+}
+.era-bar {
+  position: relative;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  overflow: hidden;
+  border: 1px solid rgb(233 237 255 / 0.4);
+  border-radius: 8px;
+  background: rgb(5 10 50 / 0.45);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  text-shadow: inherit;
+}
+.era-bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(47 182 208 / 0.5);
+}
+.era-bar > span {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+}
+.era-bar .goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 3px 18px;
+  margin-top: 8px;
+}
+.goals span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.goals b {
+  white-space: nowrap;
+}
+.goals .met {
+  color: #9ff6ff;
+}
+.line {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line li {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  overflow: hidden;
+  border: 2px solid var(--tint);
+  border-radius: 9px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--tint) 40%, transparent) 0 0) 0 0 / var(--fill) 100% no-repeat,
+    rgb(5 10 50 / 0.5);
+}
+.line li.empty {
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgb(233 237 255 / 0.35);
+  background: none;
+  color: var(--mute);
+  font-size: 14px;
+}
+.line li > button {
+  border: 0;
+  background: none;
+  text-shadow: inherit;
+}
+.line li > button:first-child {
+  flex: 1;
+  padding: 3px 0 3px 8px;
+  text-align: left;
+  line-height: 1.15;
+}
+.line b {
+  display: block;
+  font-size: 13px;
+}
+.line small {
+  font-size: 12px;
+}
+.line .icon {
+  width: 34px;
+  height: auto;
+}
+.prism {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--shade);
+  touch-action: pan-y;
+  perspective: 900px;
+}
+.faces {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  border-bottom: 2px solid #fff;
+}
+.faces > * {
+  min-height: 50px;
+  border: 0;
+  background: var(--tint);
+  color: #10163f;
+}
+.faces button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 4px;
+  background: linear-gradient(rgb(0 0 0 / 0.24) 0 0), var(--tint);
+  font-size: 13px;
+  font-weight: 800;
+}
+.faces h2 {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font-size: 19px;
+}
+.faces h2 small {
+  font: 800 13px var(--body);
+}
+.climb {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.climb.left {
+  animation: turn-left 0.35s ease-out;
+}
+.climb.right {
+  animation: turn-right 0.35s ease-out;
+}
+@keyframes turn-left {
+  from {
+    opacity: 0.2;
+    transform: translateX(-45%) rotateY(60deg);
+  }
+}
+@keyframes turn-right {
+  from {
+    opacity: 0.2;
+    transform: translateX(45%) rotateY(-60deg);
+  }
+}
+.level {
+  display: grid;
+  grid-template-columns: 14px 1fr 14px;
+  border-top: 1px dashed rgb(255 255 255 / 0.2);
+}
+.level > i {
+  background: linear-gradient(rgb(0 0 0 / 0.24) 0 0), var(--tint);
+}
+.level > div {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+.level p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+.level p span {
+  color: var(--mute);
+}
+.level.done > div {
+  background: rgb(127 240 255 / 0.12);
+}
+.tech {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 8px 12px;
+  border: 2px solid rgb(233 237 255 / 0.4);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #2a46b8, #16247a);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+}
+.tech > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tech b {
+  font-size: 16px;
+}
+.tech em {
+  font-style: normal;
+  font-weight: 700;
+}
+.tech small {
+  font-size: 13.5px;
+  color: #dbe1ff;
+}
+.tech .unlocks,
+.tech-sheet .unlocks {
+  color: #ffe8a3;
+  font-weight: 800;
+}
+.tech .cost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tech .cost i {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background:
+    linear-gradient(#ffe8a3 0 0) 0 0 / var(--fill) 100% no-repeat,
+    rgb(255 255 255 / 0.2);
+}
+.tech.known {
+  border-color: #9ff6ff;
+  background: linear-gradient(180deg, #2a7683, #174a62);
+}
+.tech.current,
+.tech.queued {
+  border-color: #ffe8a3;
+}
+.tech.current {
+  box-shadow: 0 0 0 2px #c8932c;
+}
+.tech.locked {
+  background: rgb(22 36 122 / 0.45);
+  color: var(--mute);
+}
+.tech[aria-pressed='true'] {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+/* A link runs from its card to the face its other tech is on. */
+.tech .link {
+  justify-self: start;
+  padding: 1px 9px;
+  border: 1.5px dashed var(--tint);
+  border-radius: 99px;
+  color: var(--tint);
+  font-weight: 700;
+}
+.tech .link.to-right {
+  justify-self: end;
+}
+.tech .link::before {
+  content: '';
+  position: absolute;
+  bottom: 19px;
+  left: -17px;
+  width: 27px;
+  border-top: 2px dashed var(--tint);
+}
+.tech .link.to-right::before {
+  right: -17px;
+  left: auto;
+}
+.tech .link.made {
+  border-style: solid;
+  background: var(--tint);
+  color: #10163f;
+}
+.tech .link.made::before {
+  border-top: 4px solid var(--tint);
+}
+.tech-sheet {
+  flex: none;
+  display: grid;
+  gap: 7px;
+  max-height: 44vh;
+  overflow: auto;
+  padding: 10px 14px 12px;
+  font-size: 15px;
+}
+.tech-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tech-sheet h2 {
+  font-size: 20px;
+}
+.tech-sheet p {
+  margin: 0;
+}
+/* What can be done stays in sight on a short screen. */
+.tech-sheet .panel-actions {
+  position: sticky;
+  bottom: -4px;
+}
+.link-row {
+  padding: 7px 12px;
+  border: 1px solid var(--tint);
+  border-radius: 9px;
+  background: rgb(5 10 50 / 0.42);
+  line-height: 1.3;
+  text-align: left;
+  text-shadow: inherit;
+}
+.link-row b,
+.link-row small {
+  display: block;
+}
+.link-row b {
+  color: var(--tint);
+}
+@media (max-height: 520px) {
+  .research[open] {
+    display: grid;
+    grid-template-columns: minmax(250px, 1fr) 1.6fr;
+    grid-template-rows: auto 1fr;
+  }
+  .research > header {
+    overflow: auto;
+    max-height: calc(100vh - 16px);
+  }
+  .prism {
+    grid-row: span 2;
+    grid-column: 2;
+  }
+  .tech-sheet {
+    max-height: none;
+  }
+}
 @keyframes discovery {
   from {
     opacity: 0;
@@ -990,7 +1519,7 @@ input[type='text'] {
 }
 .messages {
   position: absolute;
-  top: calc(max(10px, env(safe-area-inset-top)) + 72px);
+  top: calc(max(10px, env(safe-area-inset-top)) + var(--bar));
   left: max(10px, env(safe-area-inset-left));
   width: min(calc(100% - 86px), 380px);
   display: grid;

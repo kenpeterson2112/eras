@@ -27,6 +27,20 @@ export interface Civ {
   explored: boolean[];
 }
 
+/** What a realm knows and is finding out. */
+export interface Research {
+  /** Techs in the order they were learned. */
+  known: string[];
+  /** Techs lined up, the one being researched first. */
+  queue: string[];
+  /** Beakers put into techs that are not learned yet. */
+  spent: Record<string, number>;
+  /** Beakers taken off techs because other realms already know them. */
+  saved: Record<string, number>;
+  /** Beakers with no tech to go to yet. */
+  spare: number;
+}
+
 export interface City {
   id: number;
   civ: number;
@@ -114,6 +128,10 @@ export interface GameState {
   nextId: number;
   map: GameMap;
   civs: Civ[];
+  /** By civ. */
+  research: Research[];
+  /** The civ that first completed each era's contested link, by era. */
+  contested: Record<string, number>;
   cities: City[];
   units: Unit[];
   /** Improvements and roads, by tile. */

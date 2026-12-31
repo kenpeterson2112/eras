@@ -51,7 +51,7 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
   const spare = made.food - eats(city);
   const slots = buildSlots(city);
   const nextSlot = nextSlotAt(city);
-  const waits = turnsLeft(city, made);
+  const waits = turnsLeft(view, city, made);
   // Buildings that do nothing until a later part of the game is built stay off the list.
   const items = buildable(view, city)
     .filter((item) => whyNotBuild(view, city, item) === null && !(item.kind === 'building' && buildingType(item.id).waitsFor))
@@ -85,7 +85,7 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
 
       <div className="strip queue">
         {city.projects.map((project, i) => {
-          const cost = costOf(project);
+          const cost = costOf(view, view.civ, project);
           const name = itemName(project);
           const takes = project.kind === 'unit' ? (unitType(project.id).citizens ?? 0) : 0;
           const turns = waits[i];
@@ -130,8 +130,8 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
           ))}
         {items.map((item) => {
           const name = itemName(item);
-          const { wood, ore } = costOf(item);
-          const turns = turnsLeft({ ...city, projects: [...city.projects, { ...item, wood: 0, ore: 0 }] }, made).at(-1);
+          const { wood, ore } = costOf(view, view.civ, item);
+          const turns = turnsLeft(view, { ...city, projects: [...city.projects, { ...item, wood: 0, ore: 0 }] }, made).at(-1);
           return (
             <button key={`${item.kind} ${item.id}`} type="button" className="build-item" onClick={() => send({ type: 'build', city: city.id, item })}>
               <span>

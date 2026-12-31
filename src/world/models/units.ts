@@ -125,10 +125,42 @@ const trebuchet = (civ: string): Part[] => [
   [box(0.27, 0.05, 0.012), civ, place(0, 0.4, 0.03)],
   ...person(0.32, 0.1, -0.4, civ),
 ];
+/** A wall of shields, with spears over the top. */
+const spearmen = (civ: string): Part[] =>
+  [-0.24, 0, 0.24].flatMap((x) => [0.13, -0.13].flatMap((z) => person(x, z, 0, LINEN, [
+    ...spear,
+    [cylinder(0.095, 0.095, 0.02, 12).rotateX(Math.PI / 2), civ, place(-0.03, 0.18, 0.065)],
+    [ball(0.03), BRONZE, place(-0.03, 0.18, 0.088)],
+    [cone(0.05, 0.075, 7), BRONZE, place(0, 0.3, 0)],
+  ])));
+/** Two horses, a light car behind them, and the driver and archer in it. */
+const chariot = (civ: string): Part[] => [
+  ...[-0.085, 0.085].flatMap((x, i): Part[] => {
+    const coat = ['#8f5f3a', '#6d4229'][i];
+    return [
+      [box(0.085, 0.1, 0.25), coat, place(x, 0.13, 0.22)],
+      [box(0.05, 0.15, 0.06), coat, place(x, 0.19, 0.35)],
+      [box(0.045, 0.05, 0.11), coat, place(x, 0.31, 0.39)],
+      [box(0.018, 0.12, 0.05), '#2e2018', place(x, 0.23, 0.32)],
+      ...[-1, 1].flatMap((s) => [0.13, 0.31].map((z): Part => [box(0.024, 0.14, 0.024), coat, place(x + s * 0.03, 0, z)])),
+    ];
+  }),
+  [box(0.02, 0.02, 0.36), WOOD, place(0, 0.17, 0.08)],
+  [box(0.26, 0.02, 0.2), WOOD, place(0, 0.12, -0.2)],
+  [box(0.26, 0.14, 0.018), civ, place(0, 0.13, -0.1)],
+  ...[-1, 1].flatMap((s): Part[] => [
+    [box(0.018, 0.12, 0.2), civ, place(s * 0.13, 0.13, -0.2)],
+    [new TorusGeometry(0.115, 0.016, 5, 14).rotateY(Math.PI / 2), '#4a2f1a', place(s * 0.165, 0.125, -0.22)],
+    [box(0.014, 0.21, 0.018), '#4a2f1a', place(s * 0.165, 0.02, -0.22)],
+    [box(0.014, 0.018, 0.21), '#4a2f1a', place(s * 0.165, 0.116, -0.22)],
+  ]),
+  ...person(-0.06, -0.2, 0, LINEN).map(([g, c, where]): Part => [g, c, place(0, 0.13, 0).multiply(where!)]),
+  ...person(0.065, -0.22, 0, LINEN, bow).map(([g, c, where]): Part => [g, c, place(0, 0.13, 0).multiply(where!)]),
+];
 /** Soldiers with spears, for units that have no model of their own yet. */
 const troop = (civ: string): Part[] => [[0, 0.16], [-0.22, -0.06], [0.22, -0.06]].flatMap(([x, z]) => person(x, z, 0, civ, spear));
 
-const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley, horsemen, trebuchet };
+const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley, horsemen, trebuchet, spearmen, chariot };
 
 const built = new Map<string, BufferGeometry>();
 

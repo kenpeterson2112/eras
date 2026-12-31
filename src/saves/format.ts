@@ -1,11 +1,12 @@
 import { content } from '../rules/content/index.ts';
+import { nothingKnown } from '../rules/research/learn.ts';
 import type { GameState } from '../rules/state.ts';
 
 /**
  * The version of the game record. Raise it whenever GameState changes shape,
  * and add a step to UPGRADES that brings the version before it up to date.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 type OldState = Record<string, unknown>;
 
@@ -43,6 +44,10 @@ const UPGRADES: Record<number, (state: OldState) => OldState> = {
       history: [],
     };
   },
+  // Stage 5 brought research. Everyone starts it now, and keeps the units they already have.
+  3: (state) => ({
+    ...state, research: (state as { civs: OldState[] }).civs.map(nothingKnown), contested: {}, history: [],
+  }),
 };
 
 export type Opened = { ok: true; state: GameState } | { ok: false; reason: string };
@@ -63,7 +68,7 @@ export function openRecord(version: number, record: unknown): Opened {
 }
 
 /** Data files can change between sessions, so check that all a save mentions still exists. */
-function missingContent({ map, units, civs, cities, works }: GameState): string | undefined {
+function missingContent({ map, units, civs, cities, works, research }: GameState): string | undefined {
   const known = (rows: { id: string }[], used: string[]) => {
     const ids = new Set(rows.map((row) => row.id));
     return used.find((id) => !ids.has(id));
@@ -75,6 +80,7 @@ function missingContent({ map, units, civs, cities, works }: GameState): string 
     known(content.units, cities.flatMap((city) => city.projects).flatMap((p) => (p.kind === 'unit' ? [p.id] : []))) ??
     known(content.buildings, cities.flatMap((city) => city.projects).flatMap((p) => (p.kind === 'unit' ? [] : [p.id]))) ??
     known(content.improvements, Object.values(works).flatMap((done) => done.improvement ?? [])) ??
+    known(content.techs, research.flatMap(({ known: learned, queue }) => [...learned, ...queue])) ??
     known(content.leaders, civs.map((civ) => civ.leader)) ??
     known(content.eras, civs.map((civ) => civ.era))
   );

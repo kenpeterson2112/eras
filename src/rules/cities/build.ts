@@ -2,6 +2,9 @@ import { buildingType, content, unitType } from '../content/index.ts';
 import type { Cost } from '../content/index.ts';
 import { addUnit } from '../create.ts';
 import { neighbours } from '../map/hex.ts';
+import { perksOf, total } from '../research/perks.ts';
+import type { Learned } from '../research/perks.ts';
+import { isUnlocked } from '../research/tree.ts';
 import type { City, GameState, Item, Project, Unit } from '../state.ts';
 import { canStandOn } from '../units/movement.ts';
 import { stackLimit } from '../units/stacking.ts';
@@ -10,7 +13,17 @@ import { touchesWater } from './yields.ts';
 import type { Yield } from './yields.ts';
 
 export const itemType = ({ kind, id }: Item) => (kind === 'unit' ? unitType(id) : buildingType(id));
-export const costOf = (item: Item): Cost => (item.kind === 'repair' ? repairCost(item.id) : itemType(item).cost);
+
+/** What an item costs a realm, with what its techs take off. */
+export function costOf(board: Learned, civ: number, { kind, id }: Item): Cost {
+  if (kind === 'repair') return repairCost(id);
+  const cuts = perksOf(board, civ, 'cost').filter((perk) => perk.of === kind && (perk.ids?.includes(id) ?? true));
+  const { cost } = itemType({ kind, id });
+  const after = (key: 'wood' | 'ore') =>
+    // Rounded in the player's favour, so a small saving still counts on a cheap unit.
+    Math.floor(cost[key] * (1 - total(cuts, ({ share, only }) => (only && only !== key ? 0 : share))) + 1e-9);
+  return { wood: after('wood'), ore: after('ore') };
+}
 
 const sameItem = (a: Item, b: Item) => a.kind === b.kind && a.id === b.id;
 
@@ -24,10 +37,10 @@ export const nextSlotAt = ({ size }: City) => content.rules.cities.buildSlotSize
 export const storeSize = ({ size }: City) => content.rules.building.store + content.rules.building.storePerSize * size;
 
 /** Everything a city could ever start here, in the order of the data files. */
-export function buildable(board: Pick<GameState, 'map'>, city: City): Item[] {
+export function buildable(board: Pick<GameState, 'map' | 'research'>, city: City): Item[] {
   const coastal = touchesWater(board.map, city.tile);
-  // Things with an unlock wait for the tech that brings them.
-  const units = content.units.filter((unit) => !unit.unlock && (unit.domain === 'land' || coastal));
+  const { known } = board.research[city.civ];
+  const units = content.units.filter((unit) => !unit.waitsFor && isUnlocked(known, unit) && (unit.domain === 'land' || coastal));
   const buildings = content.buildings.filter(
     ({ id, needs }) => !city.buildings.includes(id) && (needs !== 'coast' || coastal),
   );
@@ -39,7 +52,7 @@ export function buildable(board: Pick<GameState, 'map'>, city: City): Item[] {
 }
 
 /** Why a city cannot start something, or null if it can. */
-export function whyNotBuild(board: Pick<GameState, 'map' | 'cities'>, city: City, item: Item): string | null {
+export function whyNotBuild(board: Pick<GameState, 'map' | 'cities' | 'research'>, city: City, item: Item): string | null {
   if (!buildable(board, city).some((other) => sameItem(other, item))) return 'This city cannot build that.';
   if (city.projects.length >= content.rules.building.longestQueue) return 'The build list is full.';
   if (item.kind === 'unit') return null;
@@ -51,20 +64,23 @@ export function whyNotBuild(board: Pick<GameState, 'map' | 'cities'>, city: City
 }
 
 const RESOURCES = ['wood', 'ore'] as const;
-type Work = Pick<City, 'wood' | 'ore' | 'size' | 'projects'>;
+type Work = Pick<City, 'civ' | 'wood' | 'ore' | 'size' | 'projects'>;
 
-export function isPaid(project: Project): boolean {
-  const cost = costOf(project);
+function isPaid(board: Learned, civ: number, project: Project): boolean {
+  const cost = costOf(board, civ, project);
   return RESOURCES.every((key) => project[key] >= cost[key]);
 }
 
 /** Moves wood and ore from the store into the projects being built, up to each one's limit for a turn. */
-function spend(city: Work) {
+function spend(board: Learned, city: Work) {
   const { mostPerTurn, mostPerTurnPerSize } = content.rules.building;
   const most = mostPerTurn + mostPerTurnPerSize * city.size;
+  const limit = { wood: most, ore: most + total(perksOf(board, city.civ, 'build-rate'), ({ ore }) => ore) };
   for (const project of city.projects.slice(0, buildSlots(city as City)))
     for (const key of RESOURCES) {
-      const paid = Math.min(costOf(project)[key] - project[key], most, city[key]);
+      // A tech can make something cheaper than what has gone into it already.
+      const owed = Math.max(0, costOf(board, city.civ, project)[key] - project[key]);
+      const paid = Math.min(owed, limit[key], city[key]);
       project[key] += paid;
       city[key] -= paid;
     }
@@ -77,10 +93,10 @@ const needsCitizens = (project: Project, { size }: Pick<City, 'size'>) =>
 export function construct(state: GameState, city: City, made: Yield): { item: Item; unit?: Unit }[] {
   for (const key of RESOURCES) city[key] += made[key];
   const active = city.projects.slice(0, buildSlots(city));
-  spend(city);
+  spend(state, city);
   const finished: { item: Item; unit?: Unit }[] = [];
   for (const project of active) {
-    if (!isPaid(project) || needsCitizens(project, city)) continue;
+    if (!isPaid(state, city.civ, project) || needsCitizens(project, city)) continue;
     const item: Item = { kind: project.kind, id: project.id };
     if (item.kind !== 'unit') {
       if (item.kind === 'building') city.buildings.push(item.id);
@@ -114,14 +130,14 @@ function roomFor(state: GameState, city: City, id: string): number | null {
 const TOO_LONG = 99;
 
 /** Turns until each project is paid for, if nothing changes, or null if that is too far off to say. */
-export function turnsLeft(city: City, made: Yield): (number | null)[] {
-  const work: Work = { wood: city.wood, ore: city.ore, size: city.size, projects: city.projects.map((p) => ({ ...p })) };
+export function turnsLeft(board: Learned, city: City, made: Yield): (number | null)[] {
+  const work: Work = { civ: city.civ, wood: city.wood, ore: city.ore, size: city.size, projects: city.projects.map((p) => ({ ...p })) };
   const done = new Map<Project, number>();
   const all = [...work.projects];
   for (let turn = 1; turn <= TOO_LONG && work.projects.length; turn++) {
     for (const key of RESOURCES) work[key] += made[key];
-    spend(work);
-    for (const project of work.projects.slice(0, buildSlots(city))) if (isPaid(project)) done.set(project, turn);
+    spend(board, work);
+    for (const project of work.projects.slice(0, buildSlots(city))) if (isPaid(board, city.civ, project)) done.set(project, turn);
     work.projects = work.projects.filter((project) => !done.has(project));
     for (const key of RESOURCES) work[key] = Math.min(work[key], storeSize(city));
   }

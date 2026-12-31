@@ -1,8 +1,10 @@
 import { landOwners } from './cities/land.ts';
 import { content, unitType } from './content/index.ts';
-import { tileCount, tilesWithin } from './map/hex.ts';
+import { distance, tileCount, tilesWithin } from './map/hex.ts';
 import type { GameMap } from './map/map.ts';
-import type { Camp, City, GameState, Unit } from './state.ts';
+import { nothingKnown } from './research/learn.ts';
+import { isFor, perksOf, total } from './research/perks.ts';
+import type { Camp, City, GameState, Research, Unit } from './state.ts';
 
 const HIGH_GROUND = new Set(['hills', 'mountains']);
 
@@ -18,20 +20,24 @@ export function inSight(map: GameMap, from: number, radius: number): number[] {
   return tiles;
 }
 
-/** How far a kind of unit sees from a tile. */
-export const sightFrom = (map: GameMap, type: string, tile: number): number =>
-  unitType(type).sight + (HIGH_GROUND.has(map.terrain[tile]) ? content.rules.sight.highGroundBonus : 0);
+/** How far a unit would see from a tile. */
+export function sightFrom(board: Pick<GameState, 'map' | 'research'>, unit: Unit, tile: number, perks = perksOf(board, unit.civ, 'sight')): number {
+  const type = unitType(unit.type);
+  const high = HIGH_GROUND.has(board.map.terrain[tile]) ? content.rules.sight.highGroundBonus : 0;
+  return type.sight + high + total(perks, ({ who, tiles }) => (isFor(who, type) ? tiles : 0));
+}
 
 /** What a civ's units and cities can see right now. */
-export function visibleTiles(state: Pick<GameState, 'map' | 'cities' | 'units'>, civ: number): boolean[] {
+export function visibleTiles(state: Pick<GameState, 'map' | 'cities' | 'units' | 'research'>, civ: number): boolean[] {
   const { cities } = content.rules;
   const seen = new Array<boolean>(tileCount(state.map)).fill(false);
   const look = (from: number, radius: number) => {
     for (const tile of inSight(state.map, from, radius)) seen[tile] = true;
   };
   for (const city of state.cities) if (city.civ === civ) look(city.tile, cities.radius);
+  const perks = perksOf(state, civ, 'sight');
   for (const unit of state.units)
-    if (unit.civ === civ) look(unit.tile, sightFrom(state.map, unit.type, unit.tile));
+    if (unit.civ === civ) look(unit.tile, sightFrom(state, unit, unit.tile, perks));
   return seen;
 }
 
@@ -51,6 +57,10 @@ export interface PlayerView {
   /** Camps this civ has come across. */
   camps: Camp[];
   gold: number;
+  era: string;
+  /** What each civ knows, by civ. Only this civ's own is filled in. */
+  research: Research[];
+  contested: GameState['contested'];
 }
 
 /** Another realm's city, without what goes on inside it. */
@@ -73,6 +83,9 @@ export function playerView(state: GameState, civ: number): PlayerView {
     huts: state.huts.filter((tile) => fog[tile] !== 'unseen'),
     camps: state.camps.filter((camp) => camp.foundBy.includes(civ)),
     gold: state.civs[civ].gold,
+    era: state.civs[civ].era,
+    research: state.research.map((research, id) => (id === civ ? research : nothingKnown())),
+    contested: state.contested,
   };
 }
 
@@ -90,12 +103,18 @@ export function mapPreview(map: GameMap): PlayerView {
     huts: [],
     camps: [],
     gold: 0,
+    era: content.eras[0].id,
+    research: [],
+    contested: {},
   };
 }
 
 /** Adds everything in sight to what a civ knows. */
 export function lookAround(state: GameState, civ: number) {
   const visible = visibleTiles(state, civ);
+  for (const { tiles } of perksOf(state, civ, 'huts'))
+    for (const hut of state.huts)
+      if (state.cities.some((city) => city.civ === civ && distance(state.map, city.tile, hut) <= tiles)) visible[hut] = true;
   state.civs[civ].explored = state.civs[civ].explored.map((known, tile) => known || visible[tile]);
   state.camps = state.camps.map((camp) =>
     visible[camp.tile] && !camp.foundBy.includes(civ) ? { ...camp, foundBy: [...camp.foundBy, civ] } : camp,

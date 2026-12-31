@@ -95,7 +95,7 @@ function nearestStop(view: PlayerView, unit: Unit, toGo: Map<number, number>, wo
 export function travel(state: GameState, unit: Unit): GameEvent[] {
   const { civ } = unit;
   const goal = unit.goal!;
-  const rested = unit.movesLeft === unitType(unit.type).moves;
+  const rested = unit.movesLeft >= unitType(unit.type).moves;
   const path = [unit.tile];
   const found: GameEvent[] = [];
   while (unit.tile !== goal) {
@@ -134,7 +134,7 @@ function sights(view: PlayerView, unit: Unit): Map<number, number> {
   const found = new Map<number, number>();
   fog.forEach((known, tile) => {
     if (known === 'unseen' || tile === unit.tile || !canStandOn(map, type, tile)) return;
-    const unseen = inSight(map, tile, sightFrom(map, unit.type, tile)).filter((at) => fog[at] === 'unseen').length;
+    const unseen = inSight(map, tile, sightFrom(view, unit, tile)).filter((at) => fog[at] === 'unseen').length;
     if ((unseen || huts.has(tile)) && hasRoom(view, unit, tile)) found.set(tile, huts.has(tile) ? Infinity : unseen);
   });
   return found;

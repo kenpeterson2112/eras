@@ -6,6 +6,7 @@ import { isLand } from './map/map.ts';
 import type { GameMap } from './map/map.ts';
 import { balanceStarts, pickStarts } from './map/starts.ts';
 import { diceFor, shuffled } from './random.ts';
+import { nothingKnown } from './research/learn.ts';
 import { visibleTiles } from './sight.ts';
 import type { GameState, Setup } from './state.ts';
 import { canStandOn, stepsFrom } from './units/movement.ts';
@@ -39,12 +40,13 @@ export function newGame(setup: Setup, { map, starts: spots }: NewWorld = makeWor
   if (!starts.length) throw new Error('This map has no land to start on.');
 
   const state: GameState = {
-    setup, turn: 1, active: 0, nextId: 0, map, civs: [], cities: [], units: [], works: {}, huts: [], camps: [],
+    setup, turn: 1, active: 0, nextId: 0, map, civs: [], research: [], contested: {}, cities: [], units: [], works: {}, huts: [], camps: [],
     rolls: 0, history: [],
   };
   starts.forEach((start, civ) => {
     const realm = (civ === 0 && setup.realm.trim()) || leaders[civ].realm;
     state.civs.push({ id: civ, leader: leaders[civ].id, realm, era: content.eras[0].id, gold: 0, explored: [] });
+    state.research.push(nothingKnown());
     if (opening.city) addCity(state, civ, start);
   });
   starts.forEach((start, civ) => {

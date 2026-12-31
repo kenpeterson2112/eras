@@ -99,7 +99,7 @@ describe('fair starts', () => {
 });
 
 describe('sight and fog', () => {
-  const seen = (map: GameMap, type: string) => visibleTiles({ map, cities: [], units: [unit(type, CENTRE)] }, 0).filter(Boolean).length;
+  const seen = (map: GameMap, type: string) => visibleTiles({ map, research: [], cities: [], units: [unit(type, CENTRE)] }, 0).filter(Boolean).length;
 
   it('sees 1 tile, 2 for scouts and mounted units, and 1 more from high ground', () => {
     expect(seen(open(), 'warriors')).toBe(7);
@@ -109,7 +109,7 @@ describe('sight and fog', () => {
   });
 
   it('sees the whole radius of a city', () => {
-    expect(visibleTiles({ map: open(), cities: [city(CENTRE)], units: [] }, 0).filter(Boolean)).toHaveLength(19);
+    expect(visibleTiles({ map: open(), research: [], cities: [city(CENTRE)], units: [] }, 0).filter(Boolean)).toHaveLength(19);
   });
 
   it('hides unseen land, and units that are out of sight', () => {

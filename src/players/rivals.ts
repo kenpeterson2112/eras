@@ -2,8 +2,9 @@ import { buildable, whyNotBuild } from '../rules/cities/build.ts';
 import { whyNotFound } from '../rules/cities/found.ts';
 import { applyCommand } from '../rules/commands.ts';
 import type { Command, GameEvent } from '../rules/commands.ts';
-import { unitType } from '../rules/content/index.ts';
+import { FACES, unitType } from '../rules/content/index.ts';
 import { distance } from '../rules/map/hex.ts';
+import { openTechs } from '../rules/research/tree.ts';
 import { playerView } from '../rules/sight.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { City, GameState, Item } from '../rules/state.ts';
@@ -30,7 +31,18 @@ export function rivalCommand(view: PlayerView): Command {
       const item = rivalBuild(view, city);
       if (item) return { type: 'build', city: city.id, item };
     }
+  const research = view.research[view.civ];
+  if (!research.queue.length && view.cities.some((city) => city.civ === view.civ)) {
+    const tech = rivalTech(view, research.known);
+    if (tech) return { type: 'research', queue: [tech] };
+  }
   return { type: 'end-turn' };
+}
+
+/** The cheapest tech open to it. Each rival starts from a face of its own, so they do not all learn the same things. */
+function rivalTech(view: PlayerView, known: string[]): string | undefined {
+  const turn = (face: (typeof FACES)[number]) => (FACES.indexOf(face) - view.civ + FACES.length * view.civ) % FACES.length;
+  return openTechs(known, view.era).sort((a, b) => a.beakers - b.beakers || turn(a.face) - turn(b.face))[0]?.id;
 }
 
 /** Cities a rival is content with for now. */

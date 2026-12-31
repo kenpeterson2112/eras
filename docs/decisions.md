@@ -55,7 +55,6 @@ Change any of these in `data/` if they are wrong.
 - Unfinished work stays on the tile. Workers cannot build on another realm's land.
 - Cities count as having a road.
 - A first city starts with the Palace.
-- Everything in the Ancient list can be built from the start, until stage 5 brings research.
 - Left for later: clearing forest, selling extra stock, sending food between cities.
 
 ### Fighting
@@ -86,7 +85,43 @@ Assumed:
 - A hut only gives a settlement where the realm could have founded a city itself, and once it has a capital. Otherwise it gives a unit.
 - Boarding or leaving a ship takes the rest of a unit's turn. Ships cannot be attacked until rivals can be.
 - Saves from stage 3 get barbarians, but no huts, because their land is already explored.
-- Research joins the gifts from huts in stage 5.
+
+### Research
+
+Agreed with Ken (Dec 31):
+
+- A tech needs every tech in the levels below it on its face, and nothing else.
+- Archers, Horsemen and Spearmen arrive at different points of the era, not all together at military level 3.
+- One tech at a time, with up to three lined up. About one every 5 or 6 turns early on, and about 10 turns each by the
+  Medieval era. There is one pace, with no setting for the length of a game.
+- Seven single links in the Ancient era, from the draft. Currency with Writing is the contested one: the first realm to make it wins
+  the era's prize. The game remembers who that was, and the prize itself comes with wonders in stage 10.
+- Leaving the Ancient era takes level 2 on every face, 75% of its beakers, 6 units, 6 buildings, and 4 farms or mines.
+- A discovery is told in a window of its own: what was found, what it brings, and what comes next, with OK and Change.
+  It closes by itself.
+- Techs left behind can still be learned in the next era.
+- Units keep their costs for now.
+
+Assumed:
+
+- Archers come with Archery (military 2), Horsemen with Horseback Riding (logistical 2), Spearmen with Formation Drill (military 3)
+  and Chariots at logistical level 3. Caravans and Envoys wait for trade and diplomacy. Every other unit and building can be
+  made from the start. Huts and the head start can still give Archers and Horsemen early.
+- Science each turn is 5.5 from the capital, 0.5 from every city and 0.1 from every citizen. A Scriptorium adds a quarter in its city.
+- Techs at level 2 and up cost about a third more than the draft had, or they came every 3 or 4 turns once a realm had grown.
+- Leftover beakers go to the next tech, or are kept until one is picked. A tech that is put aside keeps its beakers.
+- When nothing is lined up the discovery window waits for a pick, and Auto end turn waits too.
+- Two, three or four links in one era add 3%, 6% or 10% to science.
+- Every discovery takes a tenth off what the tech still costs everyone else, up to 30% of its price.
+- A bonus of a few percent is rounded in the realm's favour, so it is worth at least 1.
+- Huts give 20 beakers, 15 times in 100. Gold went from 55 to 40 to make room.
+- A realm enters the next era by itself at the end of the turn it has done everything.
+- Warrior Code gave a point for surviving a lost battle, which cannot happen here. It gives 1 more point for holding off an attack.
+- Writing named the Library, which moved to the Classical era, so it counts Scriptoriums. Mapmaking shows huts within 4 tiles of a city.
+- Bonuses that need happiness, trade, corruption, special resources, puzzles, wonders or unit upgrades say so, and start when those arrive.
+- Rivals learn the cheapest tech open to them, each starting from a face of its own. They stay in the Ancient era until stage 6,
+  as they do not use workers yet.
+- Saves from stage 4 start with nothing known, and keep the units they have.
 
 ## Decided while playing
 
@@ -147,7 +182,7 @@ and back out, with no cut. The city panel already lies over the live map, so thi
 - [x] Stage 2: moving, zone of control, founding cities, end turn, saves
 - [x] Stage 3: yields, growth, build slots, workers
 - [x] Stage 4: battles, archers, fortifying, veterans, barbarians, huts, galleys carrying units, gold and repairs
-- [ ] Stage 5: research, links, level 3 unlocks, leaving an era, catch-up
+- [x] Stage 5: research, links, unit unlocks, leaving an era, catch-up
 - [ ] Stage 6: computer rivals and the simulation
 - [ ] Stage 7: special resources, trade, routes, upkeep, corruption, happiness, finishing projects with gold
 - [ ] Stage 8: diplomacy, culture, borders, capture, governments

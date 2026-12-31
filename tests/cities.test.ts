@@ -12,11 +12,13 @@ import { playerView } from '../src/rules/sight.ts';
 import type { City, GameState, Item } from '../src/rules/state.ts';
 import { reachable } from '../src/rules/units/movement.ts';
 import { workerLevel } from '../src/rules/units/workers.ts';
-import { city, drawn, gameOn, unit } from './drawn.ts';
+import { city, drawn, gameOn, knowing, unit } from './drawn.ts';
 
 const field = () => drawn('ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg');
 const at = (row: number, column: number) => row * 9 + column;
 const HOME = at(2, 4);
+/** Two realms that know nothing yet. */
+const PLAIN = { research: [knowing(), knowing()] };
 const home = (changes: Partial<City> = {}): City => ({ ...city(HOME), ...changes });
 
 function play(state: GameState, ...commands: Command[]): { state: GameState; events: GameEvent[] } {
@@ -114,33 +116,33 @@ describe('growth', () => {
 
   it('stops at size 8', () => {
     const big = home({ size: 8, food: 44 });
-    expect(feed(big, 40)).toBe(0);
+    expect(feed(PLAIN, big, 40)).toBe(0);
     expect(big).toMatchObject({ size: 8, food: 45 });
   });
 
   it('uses up the box when food runs short, then shrinks, but never below 1', () => {
     const hungry = home({ size: 3, food: 5 });
-    expect(feed(hungry, 2)).toBe(0);
+    expect(feed(PLAIN, hungry, 2)).toBe(0);
     expect(hungry.food).toBe(1);
-    expect(feed(hungry, 2)).toBe(-1);
+    expect(feed(PLAIN, hungry, 2)).toBe(-1);
     expect(hungry).toMatchObject({ size: 2, food: 0 });
-    expect(feed(home(), 0)).toBe(0);
+    expect(feed(PLAIN, home(), 0)).toBe(0);
   });
 
   it('gives a Granary its three perks', () => {
     const plain = home({ size: 5 });
     const stocked = { ...plain, buildings: ['granary'] };
     expect(foodBox(stocked)).toBe(Math.ceil(foodBox(plain) * 0.75));
-    expect(pantrySize(plain)).toBe(0);
-    expect(pantrySize(stocked)).toBe(Math.floor(foodBox(plain) / 4));
+    expect(pantrySize(PLAIN, plain)).toBe(0);
+    expect(pantrySize(PLAIN, stocked)).toBe(Math.floor(foodBox(plain) / 4));
     expect(made(gameOn(field(), [], [stocked])).food).toBe(Math.floor(made(gameOn(field(), [], [plain])).food * 1.2));
   });
 
   it('fills the pantry with what the box has no room for, and eats from it first', () => {
     const stocked = home({ buildings: ['granary'], food: 7 });
-    expect(feed(stocked, 5)).toBe(1);
+    expect(feed(PLAIN, stocked, 5)).toBe(1);
     expect(stocked).toMatchObject({ size: 2, food: 0, pantry: 2 });
-    expect(feed(stocked, 3)).toBe(0);
+    expect(feed(PLAIN, stocked, 3)).toBe(0);
     expect(stocked).toMatchObject({ size: 2, food: 0, pantry: 1 });
   });
 });
@@ -153,7 +155,7 @@ describe('building', () => {
   it('pays both parts of a cost and delivers the unit, when it said it would', () => {
     let state = gameOn(field(), [], [home({ wood: 2 })]);
     state = play(state, { type: 'build', city: state.cities[0].id, item: UNIT('warriors') }).state;
-    const [turns] = turnsLeft(state.cities[0], made(state));
+    const [turns] = turnsLeft(state, state.cities[0], made(state));
     for (let i = 1; i < turns!; i++) state = endTurn(state).state;
     expect(state.units).toEqual([]);
     const done = endTurn(state);
@@ -192,7 +194,7 @@ describe('building', () => {
     const port = home({ buildings: ['harbour'] });
     let state = gameOn(map, [], [port]);
     state = play(state, { type: 'build', city: port.id, item: UNIT('galley') }).state;
-    state.cities[0].projects[0] = { ...state.cities[0].projects[0], ...costOf(UNIT('galley')) };
+    state.cities[0].projects[0] = { ...state.cities[0].projects[0], ...costOf(state, 0, UNIT('galley')) };
     expect(endTurn(state).state.units).toMatchObject([{ type: 'galley', tile: HOME + 1 }]);
     const pinned = play(state, { type: 'pin', city: port.id, tile: HOME + 1 }).state;
     expect(made(pinned).food).toBe(4);

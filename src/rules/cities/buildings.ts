@@ -6,6 +6,9 @@ import type { City } from '../state.ts';
 export const workingBuildings = ({ buildings, damaged }: City): Building[] =>
   buildings.filter((id) => !damaged.includes(id)).map(buildingType);
 
+/** The Palace marks the capital, even while it is damaged. */
+export const isCapital = ({ buildings }: City) => buildings.includes('palace');
+
 /** Wood and ore to mend a damaged building. */
 export function repairCost(id: string): Cost {
   const { cost } = buildingType(id);

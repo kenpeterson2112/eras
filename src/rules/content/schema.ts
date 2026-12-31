@@ -12,7 +12,8 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/, 'use a colour like #38c2d6');
 
 export const FACES = ['economic', 'military', 'logistical', 'cultural'] as const;
 const face = z.enum(FACES);
-const unlock = z.strictObject({ face, level: z.int().min(1).max(5) });
+/** What brings something into the game: one tech, or every tech up to a level on a face, in the era of whatever it unlocks. */
+const unlock = z.union([z.strictObject({ tech: id }), z.strictObject({ face, level: z.int().min(1).max(5) })]);
 
 /** What a city's citizens can be told to favour. */
 export const FOCUSES = ['balanced', 'food', 'wood', 'ore'] as const;
@@ -21,7 +22,7 @@ export const FOCUSES = ['balanced', 'food', 'wood', 'ore'] as const;
 export const HUTS_LEVELS = ['none', 'few', 'normal', 'many'] as const;
 export const BARBARIANS_LEVELS = ['off', 'normal', 'aggressive'] as const;
 /** What a hut can give. */
-export const GIFTS = ['gold', 'unit', 'settlement'] as const;
+export const GIFTS = ['gold', 'research', 'unit', 'settlement'] as const;
 
 /** Terrain the map maker places by name. */
 export const PLACED_TERRAIN = [
@@ -73,8 +74,54 @@ const unit = z.strictObject({
   cannotBeAttacked: z.boolean().optional(),
   doubleDefenseAgainst: unitKind.optional(),
   unlock: unlock.optional(),
+  /** The part of the game that gives this its use, while that is still to be built. Nobody can train it until then. */
+  waitsFor: text.optional(),
   note: text.optional(),
 });
+
+/** Which units a perk is for. Left out when it is for all of them. */
+const who = z.strictObject({ units: z.array(id).min(1), kinds: z.array(unitKind).min(1) }).partial();
+
+/** What a tech or a link does for a realm, for the rules to act on. */
+const perk = z.discriminatedUnion('does', [
+  /** Share added to what a pantry holds. */
+  z.strictObject({ does: z.literal('pantry'), share }),
+  /** Share added to the ore of tiles with a mine. */
+  z.strictObject({ does: z.literal('mines'), share }),
+  z.strictObject({ does: z.literal('gold'), perCity: positive }),
+  /** Added to the most ore a project can take in a turn. */
+  z.strictObject({ does: z.literal('build-rate'), ore: positive }),
+  z.strictObject({
+    does: z.literal('heal'),
+    where: z.enum(['open', 'city']),
+    amount: positive,
+    who: who.optional(),
+    /** The building the city needs for it. */
+    building: id.optional(),
+  }),
+  /** Added to the defense of units that are fortified. */
+  z.strictObject({ does: z.literal('dig-in'), defense: positive, who: who.optional() }),
+  /** Veteran points for holding off an attack, on top of those for a win. */
+  z.strictObject({ does: z.literal('hold-off'), points: positive }),
+  /** Share taken off a cost. */
+  z.strictObject({
+    does: z.literal('cost'),
+    of: z.enum(['unit', 'building']),
+    share,
+    only: z.enum(['wood', 'ore']).optional(),
+    ids: z.array(id).min(1).optional(),
+  }),
+  /** Turns of work saved on some improvements. */
+  z.strictObject({ does: z.literal('work'), turns: positive, on: z.array(id).min(1) }),
+  z.strictObject({ does: z.literal('sight'), tiles: positive, who: who.optional() }),
+  /** Moves added to units that begin a turn on a road. */
+  z.strictObject({ does: z.literal('road-start'), moves: positive, who: who.optional() }),
+  /** Puts huts this near to a realm's cities on its map. */
+  z.strictObject({ does: z.literal('huts'), tiles: positive }),
+  /** Science in the capital, in each city linked to it by road, or in each city with a building. */
+  z.strictObject({ does: z.literal('science'), amount: positive, in: id }),
+  z.strictObject({ does: z.literal('science-share'), share }),
+]);
 
 const tech = z.strictObject({
   id,
@@ -84,10 +131,20 @@ const tech = z.strictObject({
   level: z.int().min(1).max(5),
   beakers: positive,
   buff: text,
+  /** What the buff does in the rules, or the part of the game it waits for. */
+  perk: perk.optional(),
+  waitsFor: text.optional(),
   keystone: z.boolean().optional(),
   note: text.optional(),
 });
-const techLink = z.strictObject({ techs: z.tuple([id, id]), bonus: text });
+const techLink = z.strictObject({
+  techs: z.tuple([id, id]),
+  bonus: text,
+  perk: perk.optional(),
+  waitsFor: text.optional(),
+  /** The first realm to complete it wins its era's prize. */
+  contested: z.boolean().optional(),
+});
 
 const building = z.strictObject({
   id,
@@ -103,6 +160,8 @@ const building = z.strictObject({
   pantryShare: share.optional(),
   /** Shares added to what the whole city makes. */
   more: some.optional(),
+  /** Share added to the science of the city. */
+  science: share.optional(),
   /** Added to every tile of these terrains that the city works. */
   tiles: z.strictObject({ on: z.array(id).min(1), adds: some }).optional(),
   needs: z.enum(['coast', 'river', 'forest']).optional(),
@@ -226,6 +285,7 @@ const rules = z.strictObject({
     /** How likely each gift is, against the others. */
     gifts: z.record(z.enum(GIFTS), whole),
     gold: positive,
+    beakers: positive,
     units: z.array(id).min(1),
   }),
   repairs: z.strictObject({ source: text, shareOfCost: share, goldPerShield: positive }),
@@ -265,8 +325,18 @@ const rules = z.strictObject({
   workers: z.strictObject({ source: text, speedPerLevel: z.number().nonnegative(), levelsAt: z.array(positive) }),
   research: z.strictObject({
     source: text,
+    /** The most techs a realm can line up, with the one being researched. */
+    queue: positive,
+    /** Beakers each city makes in a turn. */
+    science: z.strictObject({ capital: z.number().nonnegative(), perCity: z.number().nonnegative(), perCitizen: z.number().nonnegative() }),
+    /** Share added to science once this many links are complete in one era. */
+    cascade: z.record(z.string().regex(/^[1-9]$/), share),
     eraExitLevelOnEveryFace: positive,
     eraExitBeakerShare: share,
+    /** Units and buildings of the era, and farms or mines, that a realm needs before it can leave. */
+    eraExitUnits: whole,
+    eraExitBuildings: whole,
+    eraExitImprovements: whole,
     catchUpPerDiscovery: share,
     catchUpCap: share,
     catchUpCapWithLibrary: share,
@@ -374,6 +444,10 @@ export type Terrain = z.infer<typeof terrain>;
 export type UnitKind = z.infer<typeof unitKind>;
 export type UnitType = z.infer<typeof unit>;
 export type Tech = z.infer<typeof tech>;
+export type TechLink = z.infer<typeof techLink>;
+export type Unlock = z.infer<typeof unlock>;
+export type Who = z.infer<typeof who>;
+export type Perk = z.infer<typeof perk>;
 export type Building = z.infer<typeof building>;
 export type Improvement = z.infer<typeof improvement>;
 export type Focus = (typeof FOCUSES)[number];

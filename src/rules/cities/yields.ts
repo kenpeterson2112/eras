@@ -1,6 +1,7 @@
 import { content, improvementType, terrainType, unitType } from '../content/index.ts';
 import { tilesWithin } from '../map/hex.ts';
 import type { GameMap } from '../map/map.ts';
+import { perksOf, total } from '../research/perks.ts';
 import type { City, GameState } from '../state.ts';
 import { workingBuildings } from './buildings.ts';
 import { eats, isFullGrown } from './growth.ts';
@@ -22,10 +23,10 @@ export function sum(...yields: Partial<Yield>[]): Yield {
   return out;
 }
 
-type Board = Pick<GameState, 'map' | 'cities' | 'units' | 'works'>;
+type Board = Pick<GameState, 'map' | 'cities' | 'units' | 'works' | 'research'>;
 
 /** What a tile gives whoever works it, with its river, its improvement and a worker staying on it. */
-export function tileYield({ map, works, units }: Omit<Board, 'cities'>, tile: number): Yield {
+export function tileYield({ map, works, units }: Omit<Board, 'cities' | 'research'>, tile: number): Yield {
   const { food, wood, ore } = terrainType(map.terrain[tile]);
   const parts: Partial<Yield>[] = [{ food, wood, ore }];
   if (map.riverEdges[tile]) parts.push({ food: content.rules.yields.riverFood });
@@ -42,7 +43,7 @@ export function tileYield({ map, works, units }: Omit<Board, 'cities'>, tile: nu
 export const isWorkingLand = (unit: GameState['units'][number]) => unit.job === 'stay' && !!unitType(unit.type).improvesLand;
 
 /** What a tile gives one city, counting its buildings, and a decent start on its own tile. */
-export function yieldFor(board: Omit<Board, 'cities'>, city: City, tile: number): Yield {
+export function yieldFor(board: Omit<Board, 'cities' | 'research'>, city: City, tile: number): Yield {
   const terrain = board.map.terrain[tile];
   const extras = workingBuildings(city).flatMap(({ tiles }) => (tiles?.on.includes(terrain) ? [tiles.adds] : []));
   const out = sum(tileYield(board, tile), ...extras);
@@ -103,6 +104,10 @@ export function workedTiles(board: Board, civ: number, owners = landOwners(board
 /** What a city makes in a turn from the tiles it works, before its citizens eat. */
 export function cityYield(board: Omit<Board, 'cities'>, city: City, worked: number[]): Yield {
   const raw = sum(...[city.tile, ...worked].map((tile) => yieldFor(board, city, tile)));
+  const mines = total(perksOf(board, city.civ, 'mines'), ({ share }) => share);
+  const mined = total(worked.filter((tile) => board.works[tile]?.improvement === 'mine'), (tile) => yieldFor(board, city, tile).ore);
+  // Rounded up, or a city with one mine would gain nothing.
+  raw.ore += Math.ceil(mines * mined - 1e-9);
   const more = sum(...workingBuildings(city).map((building) => building.more ?? {}));
   const whole = (key: keyof Yield) => Math.floor(raw[key] * (1 + more[key]) + 1e-9);
   return { food: whole('food'), wood: whole('wood'), ore: whole('ore') };

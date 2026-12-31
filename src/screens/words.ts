@@ -1,7 +1,8 @@
 import { itemType } from '../rules/cities/build.ts';
 import type { Yield } from '../rules/cities/yields.ts';
 import type { GameEvent } from '../rules/commands.ts';
-import { buildingType, content, improvementType, unitType } from '../rules/content/index.ts';
+import { buildingType, content, improvementType, techType, unitType } from '../rules/content/index.ts';
+import type { Tech, TechLink } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import { BARBARIANS } from '../rules/state.ts';
 import type { Item } from '../rules/state.ts';
@@ -26,6 +27,10 @@ export function strength(type: string, veteran = 0): string {
   const more = attack > 0 ? veteran : 0;
   return `Attack ${attack + more * attackPerLevel}, defense ${defense + more * defensePerLevel}`;
 }
+
+/** What a tech or a link gives, and whether that still has to wait. */
+export const bonus = (from: Tech | TechLink) =>
+  `${'buff' in from ? from.buff : from.bonus}${from.waitsFor ? ` (starts when ${from.waitsFor} ${from.waitsFor.endsWith('s') ? 'join' : 'joins'} the game)` : ''}`;
 
 const MOST_MESSAGES = 4;
 
@@ -66,10 +71,11 @@ export const discoveries = (events: GameEvent[], view: PlayerView) =>
       const name = view.cities.find((city) => city.id === event.city)?.name ?? 'A new city';
       return [{ title: name, text: 'The people of the hut join our realm. Their village is now one of our cities.' }];
     }
+    if (event.beakers) return [{ title: `${event.beakers} beakers`, text: 'The people of the hut teach us what they know, and it goes to our research.' }];
     return [{ title: `${event.gold} gold`, text: 'The people of the hut welcome us with a gift.' }];
   });
 
-/** What just happened to the player, most pressing first. Rivals' business stays theirs. Huts are left to `discoveries`. */
+/** What just happened to the player, most pressing first. Rivals' business stays theirs. Huts are left to `discoveries`, and what we learn to a window of its own. */
 export function describe(events: GameEvent[], view: PlayerView): string[] {
   const nameOf = (id: number) => view.cities.find((city) => city.id === id)?.name ?? 'A city';
   const unitName = (id: number) => unitType(view.units.find((unit) => unit.id === id)!.type).name;
@@ -83,7 +89,12 @@ export function describe(events: GameEvent[], view: PlayerView): string[] {
         return event.stopped && view.units.some((unit) => unit.id === event.unit && unit.civ === view.civ)
           ? ['Something was in the way, so the move stopped early.']
           : [];
-      if (event.civ !== view.civ) return [];
+      if (event.civ !== view.civ) {
+        if (event.type === 'era-began') return [`Another realm has entered the ${content.eras.find(({ id }) => id === event.era)!.name} era.`];
+        if (event.type === 'discovered' && event.first)
+          return [`Another realm is the first to link ${event.link!.map((id) => techType(id).name).join(' and ')}.`];
+        return [];
+      }
       if (event.type === 'sent') return [`${unitName(event.unit)} will get there in ${count(event.turns, 'turn')}.`];
       if (event.type === 'woken') return [`${unitName(event.unit)} on sentry can see barbarians.`];
       if (event.type === 'explored') return [`${unitName(event.unit)} has explored everything it can walk to.`];

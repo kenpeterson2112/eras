@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { whyNotFound } from '../rules/cities/found.ts';
 import { workable, workedTiles, yieldFor } from '../rules/cities/yields.ts';
 import { defenderOn, shotLimit, targetsOf, whyNotAttack, winChance } from '../rules/combat/battle.ts';
 import type { Command } from '../rules/commands.ts';
-import { content, improvementType, leaderOf, unitType } from '../rules/content/index.ts';
+import { content, improvementType, leaderOf, techType, unitType } from '../rules/content/index.ts';
 import type { GameMap } from '../rules/map/map.ts';
+import { beakersLeft, turnsToLearn } from '../rules/research/learn.ts';
+import { scienceOf } from '../rules/research/science.ts';
+import { openTechs } from '../rules/research/tree.ts';
 import { mapPreview, playerView } from '../rules/sight.ts';
 import type { PlayerView } from '../rules/sight.ts';
-import type { City, Setup, Unit } from '../rules/state.ts';
+import type { City, Research, Setup, Unit } from '../rules/state.ts';
 import { routeTo, turnsAlong } from '../rules/units/journey.ts';
 import { reachable } from '../rules/units/movement.ts';
 import { nextWaiting, waitingUnits } from '../rules/units/waiting.ts';
@@ -19,7 +23,11 @@ import type { World } from '../world/World.ts';
 import { CityPanel } from './CityPanel.tsx';
 import { CityStores } from './CityStores.tsx';
 import { Discovery } from './Discovery.tsx';
+import { EraNews } from './EraNews.tsx';
 import { toPlay } from './fights.ts';
+import { ResearchScreen } from './ResearchScreen.tsx';
+import { TechNews, turnsText } from './TechNews.tsx';
+import type { Learned } from './TechNews.tsx';
 import { TilePanel } from './TilePanel.tsx';
 import { useAutoEndTurn } from './useAutoEndTurn.ts';
 import { PLAYER } from './useGame.ts';
@@ -77,8 +85,9 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const world = useRef<World>(null);
   const [picked, setPicked] = useState<Pick>();
   const [hour, setHour] = useState(16.5);
-  /** The game whose discoveries the player has already read about. */
-  const [read, setRead] = useState<Playing>();
+  /** How many windows of news the player has closed since the last command. */
+  const [read, setRead] = useState<{ playing?: Playing; windows: number }>({ windows: 0 });
+  const [studying, setStudying] = useState(false);
   /** The game whose fights the player has already watched. */
   const [watched, setWatched] = useState<Playing>();
   const game = playing?.game;
@@ -165,9 +174,25 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const { fights, walks } = useMemo(() => (playing?.events.length ? toPlay(playing.events, view) : NOTHING), [playing, view]);
   /** Fights are being acted out. How they end is kept quiet until then. */
   const fighting = fights.length > 0 && watched !== playing;
-  const found = playing && !fighting && read !== playing ? discoveries(playing.events, view) : [];
-  // A unit lost in a fight hands over too. Everything waits while the player reads about a discovery.
-  const spent = !fighting && !found.length && pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
+  const found = playing ? discoveries(playing.events, view) : [];
+  const ours = playing ? playing.events.filter((event) => 'civ' in event && event.civ === view.civ) : [];
+  const learned = ours.filter((event): event is Learned => event.type === 'discovered');
+  const begunEra = ours.find((event) => event.type === 'era-began');
+  // One window at a time. What was learned comes last, as it can lead on to the research screen.
+  const news = [found.length > 0 && 'hut', begunEra && 'era', learned.length > 0 && 'tech'].filter((window) => !!window);
+  const closed = read.playing === playing ? read.windows : 0;
+  const reading = fighting ? undefined : news[closed];
+  const closeNews = () => setRead({ playing, windows: closed + 1 });
+  const openTree = () => {
+    closeNews();
+    setStudying(true);
+  };
+  const research = view.research[view.civ];
+  const science = useMemo(() => (game ? scienceOf(view, view.civ) : 0), [game, view]);
+  /** There is something to research, and nothing picked. */
+  const undecided = !!game && myCities.length > 0 && !research.queue.length && openTechs(research.known, view.era).length > 0;
+  // A unit lost in a fight hands over too. Everything waits while the player reads the news or looks at the research.
+  const spent = !fighting && !reading && !studying && pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
   useEffect(() => {
     if (spent === undefined) return;
     // Let the player see the unit arrive first.
@@ -182,7 +207,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     send({ type: 'end-turn' });
   };
   const [autoEnd, setAutoEnd] = useAutoEndTurn(
-    { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && tile < 0 && !idle.length && !found.length && !fighting },
+    { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && tile < 0 && !idle.length && !undecided && !reading && !studying && !fighting },
     endTurn,
   );
 
@@ -257,6 +282,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
           <b>{game ? game.civs[PLAYER].realm : 'World preview'}</b>
           <span>{game ? `Turn ${game.turn}, ${era?.name} era, ${view.gold} gold` : `Seed ${setup.seed}`}</span>
         </div>
+        {game && <ResearchButton research={research} science={science} undecided={undecided} onClick={() => setStudying(true)} />}
       </header>
       <ViewControls
         worldRef={world}
@@ -275,7 +301,12 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         ))}
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
-      {found.length > 0 && <Discovery key={game?.history.length} found={found} onClose={() => setRead(playing)} />}
+      {reading === 'hut' && <Discovery key={`hut ${game?.history.length}`} found={found} onClose={closeNews} />}
+      {reading === 'era' && game && <EraNews key={`era ${game.history.length}`} realm={game.civs[PLAYER].realm} era={view.era} onClose={closeNews} />}
+      {reading === 'tech' && (
+        <TechNews key={`tech ${game?.history.length}`} view={view} learned={learned} science={science} send={send} onClose={closeNews} onTree={openTree} />
+      )}
+      {studying && <ResearchScreen view={view} science={science} send={send} onClose={() => setStudying(false)} />}
       {city && <CityStores view={view} city={city} worked={worked} send={send} />}
       <footer className="dock" ref={dock}>
         {city && (notes.some((note) => note.by) || !myCities.some((c) => c.pins.length)) && (
@@ -320,7 +351,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
               jobs.map(({ id, name }) => (
                 <button key={id} type="button" className="button" onClick={() => order({ type: 'improve', unit: unit.id, improvement: id }, tile)}>
                   {name}
-                  <small>{count(turnsToImprove(view.works, unit, id), 'turn')}</small>
+                  <small>{count(turnsToImprove(view, unit, id), 'turn')}</small>
                 </button>
               ))}
             {fighter && !fighter.job && fighter.movesLeft > 0 && (
@@ -390,7 +421,12 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 <small>{waiting.length} can move</small>
               </button>
             )}
-            {!waiting.length && idle.length > 0 && (
+            {!waiting.length && undecided && (
+              <button type="button" className="button" onClick={() => setStudying(true)}>
+                Choose research
+              </button>
+            )}
+            {!waiting.length && !undecided && idle.length > 0 && (
               <button type="button" className="button" onClick={() => enter(idle[0])}>
                 Choose a build
                 <small>{idle.length === 1 ? `${idle[0].name} is idle` : `${idle.length} cities are idle`}</small>
@@ -421,5 +457,23 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         )}
       </footer>
     </main>
+  );
+}
+
+/** What is being researched and how far along it is. Opens the research screen. */
+function ResearchButton({ research, science, undecided, onClick }: { research: Research; science: number; undecided: boolean; onClick: () => void }) {
+  const [current] = research.queue;
+  const tech = current ? techType(current) : undefined;
+  const gone = tech ? 1 - beakersLeft(research, tech.id) / tech.beakers : 0;
+  return (
+    <button
+      type="button"
+      className={undecided ? 'research-button wanted' : 'research-button'}
+      style={{ '--fill': percent(gone) } as CSSProperties}
+      onClick={onClick}
+    >
+      <span>{tech ? tech.name : undecided ? 'Choose research' : 'Research'}</span>
+      {tech && <small>{turnsText(turnsToLearn(research, science)[0])}</small>}
+    </button>
   );
 }

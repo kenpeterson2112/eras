@@ -1,5 +1,5 @@
 import { FACES, FILES, PLACED_TERRAIN } from './schema.ts';
-import type { ContentFiles, Face, FileName } from './schema.ts';
+import type { ContentFiles, Face, FileName, Perk, Unlock } from './schema.ts';
 
 /** A problem in a data file. `path` leads to the value, e.g. ['units', 3, 'moves']. */
 export interface Issue {
@@ -51,8 +51,8 @@ function checkReferences(c: ContentFiles): Issue[] {
   const terrain = unique('terrain', 'terrain', c.terrain.terrain);
   const units = unique('units', 'units', c.units.units);
   const techs = unique('techs', 'techs', c.techs.techs);
-  unique('buildings', 'buildings', c.buildings.buildings);
-  unique('improvements', 'improvements', c.improvements.improvements);
+  const buildings = unique('buildings', 'buildings', c.buildings.buildings);
+  const improvements = unique('improvements', 'improvements', c.improvements.improvements);
   unique('resources', 'resources', c.resources.resources);
   const leaders = unique('leaders', 'leaders', c.leaders.leaders);
   unique('governments', 'governments', c.governments.governments);
@@ -81,6 +81,30 @@ function checkReferences(c: ContentFiles): Issue[] {
     if (a && b && !areNeighbourFaces(a.face, b.face))
       issues.push({ file: 'techs', path: ['links', i], message: `${a.face} and ${b.face} are not neighbouring faces` });
   });
+
+  const missing = (file: FileName, path: (string | number)[], known: Set<string>, what: string, ids: string[] = []) => {
+    for (const id of ids) if (!known.has(id)) issues.push({ file, path, message: `no ${what} called "${id}"` });
+  };
+  const checkBonus = (path: (string | number)[], { perk, waitsFor }: { perk?: Perk; waitsFor?: string }) => {
+    if (!perk === !waitsFor) issues.push({ file: 'techs', path, message: 'needs either a perk or what it waits for' });
+    if (!perk) return;
+    if ('who' in perk) missing('techs', path, units, 'unit', perk.who?.units);
+    if (perk.does === 'heal' && perk.building) missing('techs', path, buildings, 'building', [perk.building]);
+    if (perk.does === 'cost') missing('techs', path, perk.of === 'unit' ? units : buildings, perk.of, perk.ids);
+    if (perk.does === 'work') missing('techs', path, improvements, 'improvement', perk.on);
+    if (perk.does === 'science' && !['capital', 'linked'].includes(perk.in)) missing('techs', path, buildings, 'building', [perk.in]);
+  };
+  c.techs.techs.forEach((tech, i) => checkBonus(['techs', i], tech));
+  c.techs.links.forEach((link, i) => checkBonus(['links', i], link));
+  for (const { id } of c.eras.eras) {
+    const contested = c.techs.links.filter((link) => link.contested && c.techs.techs.find((t) => t.id === link.techs[0])?.era === id);
+    if (contested.length > 1) issues.push({ file: 'techs', path: ['links'], message: `the ${id} era has more than one contested link` });
+  }
+  const checkUnlock = (file: FileName, path: (string | number)[], unlock?: Unlock | null) => {
+    if (unlock && 'tech' in unlock) missing(file, path, techs, 'tech', [unlock.tech]);
+  };
+  c.units.units.forEach((unit, i) => checkUnlock('units', ['units', i, 'unlock'], unit.unlock));
+  c.governments.governments.forEach((government, i) => checkUnlock('governments', ['governments', i, 'unlock'], government.unlock));
 
   for (const id of PLACED_TERRAIN)
     if (!terrain.has(id)) issues.push({ file: 'terrain', path: ['terrain'], message: `the map maker needs "${id}"` });

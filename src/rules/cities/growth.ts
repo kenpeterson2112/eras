@@ -1,4 +1,6 @@
 import { content } from '../content/index.ts';
+import { perksOf, total } from '../research/perks.ts';
+import type { Learned } from '../research/perks.ts';
 import type { City } from '../state.ts';
 import { workingBuildings } from './buildings.ts';
 
@@ -16,7 +18,11 @@ const most = (city: City, perk: 'growthDiscount' | 'pantryShare') =>
 export const foodBox = (city: City) => Math.ceil(fullBox(city.size) * (1 - most(city, 'growthDiscount')));
 
 /** Food its Granary can keep for hard times. */
-export const pantrySize = (city: City) => Math.floor(fullBox(city.size) * most(city, 'pantryShare'));
+export function pantrySize(board: Learned, city: City): number {
+  const more = total(perksOf(board, city.civ, 'pantry'), ({ share }) => share);
+  const plain = Math.floor(fullBox(city.size) * most(city, 'pantryShare'));
+  return plain + Math.ceil(plain * more - 1e-9);
+}
 
 export const isFullGrown = (city: City) => city.size >= content.rules.cities.sizeCapWithoutAqueduct;
 
@@ -29,7 +35,7 @@ export function turnsToGrow(city: City, spare: number): number | null {
 }
 
 /** Feeds a city for one turn, and grows or shrinks it. Changes `city`. Returns the change in size. */
-export function feed(city: City, made: number): number {
+export function feed(board: Learned, city: City, made: number): number {
   let spare = made - eats(city);
   if (spare < 0) {
     for (const store of ['pantry', 'food'] as const) {
@@ -47,7 +53,7 @@ export function feed(city: City, made: number): number {
   const grows = !isFullGrown(city);
   // What the box has no room for goes to the pantry first, then to the next box.
   let extra = city.food - box;
-  const kept = Math.min(extra, pantrySize(city) - city.pantry);
+  const kept = Math.min(extra, pantrySize(board, city) - city.pantry);
   if (kept > 0) {
     city.pantry += kept;
     extra -= kept;

@@ -1,6 +1,7 @@
 import { landOwners } from '../cities/land.ts';
 import { content, improvementType, terrainType, unitType } from '../content/index.ts';
 import { isLand } from '../map/map.ts';
+import { perksOf, total } from '../research/perks.ts';
 import type { GameState, Unit, Works } from '../state.ts';
 
 type Board = Pick<GameState, 'map' | 'cities' | 'works'>;
@@ -30,9 +31,13 @@ export function whyNotImprove(board: Board, unit: Unit, id: string): string | nu
   return null;
 }
 
+/** Turns of work an improvement takes a realm's workers. */
+const workFor = (board: Pick<GameState, 'research'>, civ: number, id: string) =>
+  Math.max(1, improvementType(id).work - total(perksOf(board, civ, 'work'), ({ on, turns }) => (on.includes(id) ? turns : 0)));
+
 /** Turns this worker needs on its own to finish something here. */
-export function turnsToImprove(works: GameState['works'], unit: Unit, id: string): number {
-  const left = improvementType(id).work - (works[unit.tile]?.begun?.[id] ?? 0);
+export function turnsToImprove(board: Pick<GameState, 'works' | 'research'>, unit: Unit, id: string): number {
+  const left = workFor(board, unit.civ, id) - (board.works[unit.tile]?.begun?.[id] ?? 0);
   return Math.max(1, Math.ceil(left / workerSpeed(unit) - 1e-9));
 }
 
@@ -44,7 +49,7 @@ export function workLand(state: GameState, civ: number): { tile: number; improve
     if (unit.civ !== civ || !id || !content.improvements.some((improvement) => improvement.id === id)) continue;
     const { begun = {}, ...works } = state.works[unit.tile] ?? {};
     const done = (begun[id] ?? 0) + workerSpeed(unit);
-    if (done < improvementType(id).work - 1e-9) {
+    if (done < workFor(state, civ, id) - 1e-9) {
       state.works[unit.tile] = { ...works, begun: { ...begun, [id]: done } };
       continue;
     }

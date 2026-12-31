@@ -45,11 +45,13 @@ export function barbariansPlay(state: GameState): GameEvent[] {
 
 const landCount = ({ map }: GameState) => map.terrain.filter((_, tile) => isLand(map, tile)).length;
 
-/** The weakest foot soldier of the latest era any civ has reached. */
+/** The weakest foot soldier of the latest era any civ has reached, out of the eras that have one. */
 function raiderType(state: GameState): UnitType {
   const eras = content.eras.map((era) => era.id);
-  const latest = eras[Math.max(...state.civs.map((civ) => eras.indexOf(civ.era)))];
-  const foot = content.units.filter((unit) => unit.era === latest && unit.kind === 'melee' && !unit.unlock);
+  const latest = Math.max(...state.civs.map((civ) => eras.indexOf(civ.era)));
+  const plain = content.units.filter((unit) => eras.indexOf(unit.era) <= latest && unit.kind === 'melee' && !unit.unlock);
+  const newest = Math.max(...plain.map((unit) => eras.indexOf(unit.era)));
+  const foot = plain.filter((unit) => eras.indexOf(unit.era) === newest);
   return foot.reduce((weakest, unit) => (unit.attack < weakest.attack ? unit : weakest));
 }
 

@@ -2,6 +2,7 @@ import { unitType } from '../src/rules/content/index.ts';
 import type { GameMap } from '../src/rules/map/map.ts';
 import { defaultSetup } from '../src/rules/new-game.ts';
 import { visibleTiles } from '../src/rules/sight.ts';
+import { nothingKnown } from '../src/rules/research/learn.ts';
 import type { City, GameState, Unit } from '../src/rules/state.ts';
 
 /** A small map drawn as rows of letters: g grassland, f forest, h hills, m mountains, w shallows, d deep sea. */
@@ -11,11 +12,14 @@ export function drawn(...rows: string[]): GameMap {
   return { columns: rows[0].length, rows: rows.length, terrain, rivers: [], riverEdges: terrain.map(() => 0) };
 }
 
+/** A realm that knows some techs already. */
+export const knowing = (...known: string[]) => ({ ...nothingKnown(), known });
+
 /** A game of two civs on a drawn map, the player first. */
 export function gameOn(map: GameMap, units: Unit[], cities: City[] = []): GameState {
   const state: GameState = {
     setup: defaultSetup('drawn'), turn: 1, active: 0, nextId: 1000, map, units, cities, works: {}, huts: [], camps: [],
-    rolls: 0, history: [],
+    rolls: 0, history: [], research: [nothingKnown(), nothingKnown()], contested: {},
     civs: ['hatshepsut', 'alexander'].map((leader, id) => ({ id, leader, realm: leader, era: 'ancient', gold: 0, explored: [] })),
   };
   for (const civ of state.civs) civ.explored = visibleTiles(state, civ.id);
