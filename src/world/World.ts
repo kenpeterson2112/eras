@@ -247,9 +247,9 @@ export class World {
     this.showUnits();
   }
 
-  /** Keeps the middle of the picture clear of something covering the bottom of the screen. */
-  coverBottom(pixels: number) {
-    this.rig.cover(pixels, this.calm);
+  /** Keeps the middle of the picture clear of what covers the bottom and the left of the screen, in pixels. */
+  cover(bottom: number, left: number) {
+    this.rig.cover(bottom, left, this.calm);
   }
 
   lookAt(tile: number, distance?: number, glide = true) {

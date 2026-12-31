@@ -17,6 +17,7 @@ import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
 import type { World } from '../world/World.ts';
 import { CityPanel } from './CityPanel.tsx';
+import { CityStores } from './CityStores.tsx';
 import { Discovery } from './Discovery.tsx';
 import { toPlay } from './fights.ts';
 import { TilePanel } from './TilePanel.tsx';
@@ -61,6 +62,8 @@ const NO_NOTES: TileNote[] = [];
 const NOTHING: ReturnType<typeof toPlay> = { fights: [], walks: [] };
 /** Screens narrower than this need the camera further out to fit a city's land across. */
 const NARROW = 700;
+/** What the column of stores covers at the left of the screen while inside a city, in pixels, with room to spare. */
+const STORES = 88;
 
 /** The player's capital, or their first unit, or the middle of the map. */
 function homeOf(view: PlayerView): { tile: number; distance: number } {
@@ -203,7 +206,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   useEffect(() => {
     if (cityTile === undefined && unitId === undefined && !fighting) return;
     const fit = () => {
-      world.current?.coverBottom(dock.current?.offsetHeight ?? 0);
+      world.current?.cover(dock.current?.offsetHeight ?? 0, cityTile === undefined ? 0 : STORES);
       if (cityTile !== undefined) world.current?.lookAt(cityTile, window.innerWidth < NARROW ? 19 : 15);
     };
     fit();
@@ -264,7 +267,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
           world.current?.lookAt(home.tile, home.distance);
         }}
       />
-      <div className="messages" role="status">
+      <div className={city ? 'messages beside' : 'messages'} role="status">
         {messages.map((message, i) => (
           <p key={`${game?.history.length} ${i} ${message}`} className="toast">
             {message}
@@ -273,6 +276,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
       {found.length > 0 && <Discovery key={game?.history.length} found={found} onClose={() => setRead(playing)} />}
+      {city && <CityStores view={view} city={city} worked={worked} send={send} />}
       <footer className="dock" ref={dock}>
         {city && (notes.some((note) => note.by) || !myCities.some((c) => c.pins.length)) && (
           <p className="city-hint">

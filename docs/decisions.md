@@ -109,6 +109,9 @@ Assumed:
   huts on its way, stops for orders when raiders are within 2 tiles, and stops when it has seen all it can walk to.
 - Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
   unit sleeps on, and defends better. Dug-in camp guards wake nobody.
+- Inside a city, food, wood and ore stand in a thin column at the left of the screen: what comes in each turn, what is stored, and a
+  fill that rises to the limit (Ken, Dec 31). A rate is a plus or "Flat", never a minus. Food fills towards the next citizen, and a
+  city that is running out of food says so beside its name.
 - A city's second build slot opens at size 5, not 3, so early building is slower and there are fewer units to handle (Ken, Dec 31).
 - Units keep their costs until upkeep arrives in stage 7 (Ken, Dec 31).
 - A galley can enter any coastal tile that has been seen, whether or not the land beside it has (Ken, Dec 31).

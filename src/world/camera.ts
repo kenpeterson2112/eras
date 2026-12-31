@@ -26,8 +26,8 @@ export class CameraRig {
   pullBack = 1;
   land?: Landscape;
   private y = 0;
-  /** Pixels hidden at the bottom of the screen: now, and where that is heading. */
-  private covered = { now: 0, goal: 0 };
+  /** Pixels hidden at the bottom and the left of the screen: now, and where that is heading. */
+  private covered = { now: { bottom: 0, left: 0 }, goal: { bottom: 0, left: 0 } };
   private canvas: HTMLCanvasElement;
   private onTap: (x: number, y: number) => void;
   private onHold: (x: number, y: number) => void;
@@ -87,10 +87,10 @@ export class CameraRig {
     }
   }
 
-  /** Lifts the picture clear of something covering the bottom of the screen. */
-  cover(pixels: number, atOnce = false) {
-    this.covered.goal = pixels;
-    if (atOnce) this.covered.now = pixels;
+  /** Moves the picture clear of what covers the bottom and the left of the screen. */
+  cover(bottom: number, left: number, atOnce = false) {
+    this.covered.goal = { bottom, left };
+    if (atOnce) this.covered.now = { bottom, left };
   }
 
   resize(width: number, height: number) {
@@ -110,9 +110,11 @@ export class CameraRig {
     const ease = 1 - Math.exp(-seconds * 9);
     for (const key of ['x', 'z', 'distance', 'yaw'] as const) now[key] += (goal[key] - now[key]) * ease;
     const { covered, canvas } = this;
-    covered.now += (covered.goal - covered.now) * ease;
-    if (covered.now < 0.5 && !covered.goal) camera.clearViewOffset();
-    else camera.setViewOffset(canvas.clientWidth, canvas.clientHeight, 0, covered.now / 2, canvas.clientWidth, canvas.clientHeight);
+    for (const side of ['bottom', 'left'] as const) covered.now[side] += (covered.goal[side] - covered.now[side]) * ease;
+    const { bottom, left } = covered.now;
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (Math.max(bottom, left) < 0.5 && !covered.goal.bottom && !covered.goal.left) camera.clearViewOffset();
+    else camera.setViewOffset(width, height, -left / 2, bottom / 2, width, height);
     this.y += (this.groundAt(now.x, now.z) - this.y) * (1 - Math.exp(-seconds * 3));
     // Low and close for looking around, high and steep for the whole map.
     const tilt = mix(0.5, 1.08, Math.sqrt(smooth(NEAREST, 60, now.distance)));
