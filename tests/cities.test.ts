@@ -146,8 +146,8 @@ describe('growth', () => {
 });
 
 describe('building', () => {
-  it('opens a slot at sizes 1, 3, 7, 15 and 25', () => {
-    expect([1, 2, 3, 6, 7, 15, 25, 40].map((size) => buildSlots(home({ size })))).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
+  it('opens a slot at sizes 1, 5, 7, 15 and 25', () => {
+    expect([1, 4, 5, 6, 7, 15, 25, 40].map((size) => buildSlots(home({ size })))).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
   });
 
   it('pays both parts of a cost and delivers the unit, when it said it would', () => {
@@ -165,11 +165,11 @@ describe('building', () => {
   });
 
   it('works on as many projects at once as it has slots, each up to a limit', () => {
-    let state = gameOn(field(), [], [home({ size: 3, wood: 45 })]);
+    let state = gameOn(field(), [], [home({ size: 5, wood: 45 })]);
     const id = state.cities[0].id;
     for (const item of ['palisade', 'granary', 'workshop']) state = play(state, { type: 'build', city: id, item: BUILDING(item) }).state;
     const [first, second, third] = endTurn(state).state.cities[0].projects;
-    expect([first.wood, second.wood, third.wood]).toEqual([8, 8, 0]);
+    expect([first.wood, second.wood, third.wood]).toEqual([10, 10, 0]);
   });
 
   it('takes a citizen for settlers, and waits until there is one to spare', () => {

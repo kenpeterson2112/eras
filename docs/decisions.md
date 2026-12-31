@@ -109,6 +109,7 @@ Assumed:
   huts on its way, stops for orders when raiders are within 2 tiles, and stops when it has seen all it can walk to.
 - Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
   unit sleeps on, and defends better. Dug-in camp guards wake nobody.
+- A city's second build slot opens at size 5, not 3, so early building is slower and there are fewer units to handle (Ken, Dec 31).
 - Units keep their costs until upkeep arrives in stage 7 (Ken, Dec 31).
 - A galley can enter any coastal tile that has been seen, whether or not the land beside it has (Ken, Dec 31).
 - Land is broken into patches: small woods, lines of hills, and more rivers. The coasts are still Map forge's.
