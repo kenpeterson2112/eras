@@ -294,6 +294,11 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 {farmhand ? `Work the ${improvementType(farmhand).name.toLowerCase()}` : 'Stay here'}
               </button>
             )}
+            {unit && !unit.job && unit.goal === undefined && unit.movesLeft > 0 && (
+              <button type="button" className="button" onClick={() => order({ type: 'sentry', unit: unit.id }, tile)}>
+                Sentry
+              </button>
+            )}
             {myCities.some((c) => c.tile === tile) && (
               <button type="button" className="button" onClick={() => choose({ tile, inside: true })}>
                 Look inside

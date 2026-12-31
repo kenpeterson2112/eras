@@ -30,6 +30,7 @@ function busy(view: PlayerView, unit: Unit): string {
   }
   if (unit.aboard !== undefined) return 'Aboard ship. Tap a tile ashore to land.';
   if (unit.job === 'fortify') return 'Fortified until moved.';
+  if (unit.job === 'sentry') return 'On sentry until enemies come near.';
   if (unit.job === 'stay')
     return isWorkingLand(unit) && works?.improvement
       ? `Working the ${improvementType(works.improvement).name.toLowerCase()} until moved.`

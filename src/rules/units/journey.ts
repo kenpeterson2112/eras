@@ -110,16 +110,25 @@ export function travel(state: GameState, unit: Unit): GameEvent[] {
   return events;
 }
 
-/** Whether a civ can see enemies on the prowl near a unit. Dug in, they are no threat to a passer-by. */
-function inDanger(state: GameState, unit: Unit): boolean {
-  return (
-    unitType(unit.type).domain === 'land' &&
-    playerView(state, unit.civ).units.some(
-      (other) =>
-        atWar(other.civ, unit.civ) && other.job !== 'fortify' &&
-        distance(state.map, other.tile, unit.tile) <= content.rules.movement.tripsStopNearEnemies,
-    )
+/** Whether a unit has enemies on the prowl near it. Dug in, they are no threat to anyone passing by. */
+const enemiesNear = ({ map, units }: Known, unit: Unit): boolean =>
+  units.some(
+    (other) =>
+      atWar(other.civ, unit.civ) && other.job !== 'fortify' &&
+      distance(map, other.tile, unit.tile) <= content.rules.movement.enemiesNear,
   );
+
+/** Wakes a civ's sentries that have enemies near, as its turn begins. Changes `state`. */
+export function wakeSentries(state: GameState, civ: number): GameEvent[] {
+  const sentries = state.units.filter((unit) => unit.civ === civ && unit.job === 'sentry');
+  if (!sentries.length) return [];
+  const view = playerView(state, civ);
+  return sentries
+    .filter((unit) => enemiesNear(view, unit))
+    .map((unit) => {
+      delete unit.job;
+      return { type: 'woken', civ, unit: unit.id };
+    });
 }
 
 /** Moves every unit of a civ that is on its way somewhere, as its turn begins. Changes `state`. */
@@ -127,7 +136,9 @@ export function travelOn(state: GameState, civ: number): GameEvent[] {
   return state.units
     .filter((unit) => unit.civ === civ && unit.goal !== undefined)
     .flatMap((unit): GameEvent[] => {
-      if (!inDanger(state, unit)) return travel(state, unit);
+      // Nothing can attack a ship yet.
+      const wary = unitType(unit.type).domain === 'land' && enemiesNear(playerView(state, civ), unit);
+      if (!wary) return travel(state, unit);
       delete unit.goal;
       return [{ type: 'halted', civ, unit: unit.id, reason: 'danger' }];
     });

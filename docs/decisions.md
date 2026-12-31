@@ -94,6 +94,9 @@ Assumed:
 - Go to (Ken, Dec 31): hold a tile to send the picked unit there, over as many turns as it takes. It goes on by itself as each turn
   begins, and the unit cycle skips it. Assumed: land nobody has seen counts as open ground until the unit gets there, and a trip
   ends when raiders come within 2 tiles or there is no way on. Any other order ends it too.
+- Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
+  unit sleeps on, and defends better. Dug-in camp guards wake nobody.
+- Units keep their costs until upkeep arrives in stage 7 (Ken, Dec 31).
 - A galley can enter any coastal tile that has been seen, whether or not the land beside it has (Ken, Dec 31).
 - Land is broken into patches: small woods, lines of hills, and more rivers. The coasts are still Map forge's.
 - Every start has at least 5 grassland or plains, 3 forest and 3 hills in reach of its first city. A few tiles are changed

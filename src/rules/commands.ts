@@ -27,6 +27,8 @@ export type Command =
   | { type: 'improve'; unit: number; improvement: string }
   /** Leaves a unit where it is until it is moved. A worker on an improvement works it. */
   | { type: 'stay'; unit: number }
+  /** Leaves a unit where it is until enemies come near. */
+  | { type: 'sentry'; unit: number }
   /** Digs a fighter in for a better defense, until it moves or attacks. */
   | { type: 'fortify'; unit: number }
   /** Attacks whoever defends a tile, or shoots at them. */
@@ -52,6 +54,8 @@ export type GameEvent =
   | { type: 'sent'; civ: number; unit: number; turns: number }
   /** A trip ended early: enemies are near, or there is no way on. */
   | { type: 'halted'; civ: number; unit: number; reason: 'danger' | 'blocked' }
+  /** A sentry has seen enemies near, and asks for orders. */
+  | { type: 'woken'; civ: number; unit: number }
   | { type: 'city-founded'; city: City }
   | { type: 'built'; civ: number; city: number; item: Item }
   | { type: 'resized'; civ: number; city: number; size: number; grew: boolean }
@@ -115,8 +119,8 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
     unit.movesLeft = 0;
     return [];
   }
-  if (command.type === 'stay') {
-    unit.job = 'stay';
+  if (command.type === 'stay' || command.type === 'sentry') {
+    unit.job = command.type;
     return [];
   }
   if (command.type === 'fortify') {
