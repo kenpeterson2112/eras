@@ -391,6 +391,41 @@ input[type='text'] {
   fill: currentColor;
 }
 
+.tile-note {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgb(11 18 64 / 0.55);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.85;
+}
+.tile-note b {
+  min-width: 17px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  color: #0b1240;
+  text-align: center;
+}
+.tile-note .food {
+  background: #a9dc6a;
+}
+.tile-note .wood {
+  background: #dda867;
+}
+.tile-note .ore {
+  background: #c3cbe0;
+}
+.tile-note.worked {
+  background: #fff;
+  opacity: 1;
+}
+.tile-note.pinned {
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
 /* What sits over the world */
 .top-bar {
   position: absolute;
@@ -483,6 +518,97 @@ input[type='text'] {
 }
 .tile-panel .hint:empty {
   display: none;
+}
+.city-panel {
+  max-height: 52vh;
+  overscroll-behavior: contain;
+}
+.city-panel header {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  margin: -12px -14px 0;
+  padding: 10px 14px 6px;
+  background: var(--win1);
+}
+.city-panel header h2 {
+  margin-right: auto;
+}
+.city-panel h3 {
+  margin: 6px 0 0;
+  font: 700 17px/1.2 var(--display);
+}
+.city-panel h3 small {
+  color: var(--mute);
+  font: 600 14px/1.2 var(--body);
+}
+.stores div {
+  flex: 1 1 0;
+}
+.meter {
+  display: block;
+  height: 6px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: rgb(233 237 255 / 0.25);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--crystal);
+}
+.project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 8px 10px;
+  border-radius: 8px;
+  background: rgb(5 10 50 / 0.45);
+}
+.project > div {
+  flex: 1;
+}
+.project small,
+.build-item small {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.project small {
+  display: block;
+}
+.project .close {
+  margin: 0;
+}
+.build-list {
+  display: grid;
+  gap: 6px;
+}
+.build-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid rgb(233 237 255 / 0.4);
+  border-radius: 9px;
+  background: rgb(5 10 50 / 0.4);
+  font-size: 15px;
+  text-align: left;
+  text-shadow: inherit;
+}
+.build-item > * {
+  grid-column: 1;
+}
+.build-item > span {
+  grid-area: 1 / 2;
+  font-weight: 700;
+}
+@media (min-width: 700px) {
+  .city-panel {
+    max-height: calc(100vh - 110px);
+  }
 }
 .close {
   flex: none;

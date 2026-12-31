@@ -58,8 +58,8 @@ const COVER: Record<string, Partial<Record<Plant, number>>> = {
 const CLEARING = 0.42;
 const REGION = 22;
 
-/** Trees stay hidden in unseen land, and make way for a city. */
-const SWAY = `transformed*=step(.5,risen(instanceMatrix[3].xz))*step(tileAt(hexOf(instanceMatrix[3].xz)).b,.5);transformed.x+=sin(uTime*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].z)*.05*position.y*position.y;`;
+/** Trees stay hidden in unseen land, and make way for cities, farms and mines. */
+const SWAY = `vec4 spot=tileAt(hexOf(instanceMatrix[3].xz));transformed*=step(.5,risen(instanceMatrix[3].xz))*step(spot.b+mod(spot.a,4.),.5);transformed.x+=sin(uTime*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].z)*.05*position.y*position.y;`;
 
 export function plantMaterials(uniforms: Uniforms) {
   return {

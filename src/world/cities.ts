@@ -1,8 +1,9 @@
-import { Color, DoubleSide, Group, InstancedMesh, MeshStandardMaterial } from 'three';
-import type { BufferGeometry, Matrix4 } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial } from 'three';
+import type { Group } from 'three';
 import { tileCentre } from '../rules/map/hex.ts';
 import { diceFor } from '../rules/random.ts';
 import type { PlayerView } from '../rules/sight.ts';
+import { Copies } from './instances.ts';
 import type { Landscape } from './landscape.ts';
 import { clamp, mix } from './maths.ts';
 import { cityStyle } from './models/buildings.ts';
@@ -28,11 +29,7 @@ diffuseColor.rgb=fogged(diffuseColor.rgb,vFog);`,
 
 /** Every city in view, each inside its own tile and larger as it grows. */
 export function buildCities(view: PlayerView, eras: string[], land: Landscape, material: MeshStandardMaterial): Group {
-  const batches = new Map<BufferGeometry, { at: Matrix4; shade: Color }[]>();
-  const add = (geometry: BufferGeometry, at: Matrix4, shade = new Color(1, 1, 1)) => {
-    if (!batches.has(geometry)) batches.set(geometry, []);
-    batches.get(geometry)!.push({ at, shade });
-  };
+  const copies = new Copies();
   for (const city of view.cities) {
     const style = cityStyle(eras[city.civ]);
     const { x: cx, z: cz } = tileCentre(view.map, city.tile);
@@ -41,7 +38,7 @@ export function buildCities(view: PlayerView, eras: string[], land: Landscape, m
     const radius = mix(0.6, 0.82, clamp((city.size - 1) / 7));
     const gap = 0.155;
     const n = Math.ceil(radius / gap);
-    add(style.centre, place(cx, land.heightAt(cx, cz) - 0.02, cz, -turn, 0.3));
+    copies.add(style.centre, place(cx, land.heightAt(cx, cz) - 0.02, cz, -turn, 0.3));
     for (let i = -n; i <= n; i++)
       for (let j = -n; j <= n; j++) {
         if (style.streets && (i % 3 === 0 || j % 3 === 0) && roll() < 0.9) continue;
@@ -57,23 +54,12 @@ export function buildCities(view: PlayerView, eras: string[], land: Landscape, m
         if (y < 0.05 || (view.map.riverEdges[city.tile] && land.riverAt(x, z) < 0.08)) continue;
         const size = gap * mix(0.85, 1.05, roll());
         const angle = -turn + (style.streets ? (Math.floor(roll() * 4) * Math.PI) / 2 : roll() * 6);
-        add(
+        copies.add(
           style.houses[Math.floor(roll() * style.houses.length)],
           place(x, y - 0.015, z, angle, size, size * mix(0.95, 1.3, roll()), size),
           new Color().setHSL(0.08, 0.2, mix(0.75, 1, roll())),
         );
       }
   }
-  const group = new Group();
-  for (const [geometry, spots] of batches) {
-    const mesh = new InstancedMesh(geometry, material, spots.length);
-    spots.forEach(({ at, shade }, i) => {
-      mesh.setMatrixAt(i, at);
-      mesh.setColorAt(i, shade);
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
-  }
-  return group;
+  return copies.group(material);
 }

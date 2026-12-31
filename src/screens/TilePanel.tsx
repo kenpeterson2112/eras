@@ -1,10 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { leaderOf, terrainType, unitType } from '../rules/content/index.ts';
-import { tileYield } from '../rules/map/map.ts';
+import { isWorkingLand, tileYield, yieldFor } from '../rules/cities/yields.ts';
+import { improvementType, leaderOf, terrainType, unitType } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { Civ, Unit } from '../rules/state.ts';
 import { stackLimit } from '../rules/units/stacking.ts';
+import { turnsToImprove, workerLevel } from '../rules/units/workers.ts';
 import { unitIcon } from '../world/icons.ts';
+import { amounts, count, list, strength } from './words.ts';
 
 interface Props {
   view: PlayerView;
@@ -17,12 +19,15 @@ interface Props {
   children?: ReactNode;
 }
 
-const list = (items: (string | false | undefined)[]) => items.filter(Boolean).join(', ');
-
-/** Attack and defense, for units whose numbers are settled. */
-function strength({ type }: Unit): string {
-  const { attack, defense } = unitType(type);
-  return attack === null || defense === null ? '' : `attack ${attack}, defense ${defense}, `;
+/** What a unit is busy with, for one that has a job. */
+function busy(view: PlayerView, unit: Unit): string {
+  const works = view.works[unit.tile];
+  if (unit.job === 'stay')
+    return isWorkingLand(unit) && works?.improvement
+      ? `Working the ${improvementType(works.improvement).name.toLowerCase()} until moved.`
+      : 'Staying here until moved.';
+  const { name } = improvementType(unit.job!);
+  return `Building a ${name.toLowerCase()}, ${count(turnsToImprove(view.works, unit, unit.job!), 'turn')} left.`;
 }
 
 export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }: Props) {
@@ -40,8 +45,9 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
     );
 
   const terrain = terrainType(view.map.terrain[tile]);
-  const { food, wood, ore } = tileYield(view.map, tile);
   const city = view.cities.find((c) => c.tile === tile);
+  const gives = city?.civ === view.civ && city ? yieldFor(view, city, tile) : tileYield(view, tile);
+  const works = view.works[tile];
   const owner = view.owners[tile];
   const units = view.units.filter((u) => u.tile === tile);
   const realm = (civ: number) => civs[civ].realm;
@@ -59,11 +65,13 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
           city && place,
           terrain.onlyFor && `Open to ${terrain.onlyFor.join(' and ')} units only`,
           owner >= 0 && `Held by ${realm(owner)}`,
+          works?.improvement && improvementType(works.improvement).name,
+          works?.road && 'Road',
           view.fog[tile] === 'explored' && 'out of sight',
         ])}
       </p>
       <dl className="facts">
-        <div><dt>Gives</dt><dd>{list([food > 0 && `${food} food`, wood > 0 && `${wood} wood`, ore > 0 && `${ore} ore`]) || 'Nothing'}</dd></div>
+        <div><dt>Gives</dt><dd>{amounts(gives)}</dd></div>
         <div><dt>To enter</dt><dd>{terrain.moves} {terrain.moves === 1 ? 'move' : 'moves'}</dd></div>
         <div><dt>Room for</dt><dd>{limit} {limit === 1 ? 'unit' : 'units'}</dd></div>
       </dl>
@@ -90,8 +98,13 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
       )}
       {unit && (
         <p className="unit-facts">
-          {unitType(unit.type).name}: {strength(unit)}
-          {unit.movesLeft} of {unitType(unit.type).moves} moves left.
+          {unitType(unit.type).name}:{' '}
+          {list([
+            unitType(unit.type).improvesLand && `level ${workerLevel(unit)}`,
+            strength(unit.type),
+            `${unit.movesLeft} of ${unitType(unit.type).moves} moves left`,
+          ])}
+          . {unit.job && busy(view, unit)}
         </p>
       )}
       <div className="panel-actions">{children}</div>

@@ -1,3 +1,4 @@
+import { addCity, addUnit } from './create.ts';
 import { content, leaderOf, unitType } from './content/index.ts';
 import { distance, tileCount, tilesWithin } from './map/hex.ts';
 import { makeMap } from './map/make-map.ts';
@@ -24,13 +25,12 @@ export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState 
   if (!starts.length) throw new Error('This map has no land to start on.');
 
   const state: GameState = {
-    setup, turn: 1, active: 0, nextId: 0, map, civs: [], cities: [], units: [], history: [],
+    setup, turn: 1, active: 0, nextId: 0, map, civs: [], cities: [], units: [], works: {}, history: [],
   };
   starts.forEach((start, civ) => {
     const realm = (civ === 0 && setup.realm.trim()) || leaders[civ].realm;
     state.civs.push({ id: civ, leader: leaders[civ].id, realm, era: content.eras[0].id, explored: [] });
-    if (opening.city)
-      state.cities.push({ id: state.nextId++, civ, name: leaders[civ].capital, tile: start, size: 1 });
+    if (opening.city) addCity(state, civ, start);
   });
   starts.forEach((start, civ) => {
     for (const type of opening.onStart) addUnit(state, civ, type, start);
@@ -43,18 +43,6 @@ export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState 
     civ.explored = visibleTiles(state, id).map((seen, tile) => seen || scouted.has(tile));
   });
   return state;
-}
-
-function addUnit(state: GameState, civ: number, type: string, tile: number) {
-  const { moves } = unitType(type);
-  state.units.push({
-    id: state.nextId++,
-    civ,
-    type,
-    tile,
-    movesLeft: moves,
-    hitPoints: content.rules.combat.hitPoints,
-  });
 }
 
 function placeGroup(state: GameState, civ: number, group: string[], start: number) {

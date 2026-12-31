@@ -1,0 +1,67 @@
+import { landOwners } from '../cities/land.ts';
+import { content, improvementType, terrainType, unitType } from '../content/index.ts';
+import type { GameState, Unit, Works } from '../state.ts';
+
+type Board = Pick<GameState, 'map' | 'cities' | 'works'>;
+
+/** A unit's level from its experience, starting at 1. */
+export const workerLevel = ({ experience }: Unit) =>
+  1 + content.rules.workers.levelsAt.filter((needed) => experience >= needed).length;
+
+/** Turns of work one worker does in a turn. */
+export const workerSpeed = (unit: Unit) => 1 + content.rules.workers.speedPerLevel * (workerLevel(unit) - 1);
+
+const isDone = (works: Works | undefined, id: string) =>
+  improvementType(id).road ? !!works?.road : works?.improvement === id;
+
+/** Why a worker cannot build something where it stands, or null if it can. */
+export function whyNotImprove(board: Board, unit: Unit, id: string): string | null {
+  const { on, name } = improvementType(id);
+  const terrain = board.map.terrain[unit.tile];
+  if (!unitType(unit.type).improvesLand) return `${unitType(unit.type).name} cannot improve land.`;
+  if (board.cities.some((city) => city.tile === unit.tile)) return 'The city already fills this tile.';
+  if (isDone(board.works[unit.tile], id)) return `There is already a ${name.toLowerCase()} here.`;
+  if (on && !on.includes(terrain)) return `A ${name.toLowerCase()} cannot go on ${terrainType(terrain).name.toLowerCase()}.`;
+  const owner = landOwners(board)[unit.tile];
+  if (owner >= 0 && owner !== unit.civ) return 'This land belongs to another realm.';
+  if (unit.movesLeft <= 0) return 'No moves left. Start next turn.';
+  return null;
+}
+
+/** Turns this worker needs on its own to finish something here. */
+export function turnsToImprove(works: GameState['works'], unit: Unit, id: string): number {
+  const left = improvementType(id).work - (works[unit.tile]?.begun?.[id] ?? 0);
+  return Math.max(1, Math.ceil(left / workerSpeed(unit) - 1e-9));
+}
+
+/** One turn of work by all of a civ's workers. Changes `state`. Returns what was finished. */
+export function workLand(state: GameState, civ: number): { tile: number; improvement: string; levelled: boolean }[] {
+  const finished = [];
+  for (const unit of state.units) {
+    const id = unit.job;
+    if (unit.civ !== civ || !id || id === 'stay') continue;
+    const { begun = {}, ...works } = state.works[unit.tile] ?? {};
+    const done = (begun[id] ?? 0) + workerSpeed(unit);
+    if (done < improvementType(id).work - 1e-9) {
+      state.works[unit.tile] = { ...works, begun: { ...begun, [id]: done } };
+      continue;
+    }
+    const { [id]: _, ...rest } = begun;
+    state.works[unit.tile] = {
+      ...works,
+      ...(improvementType(id).road ? { road: true } : { improvement: id }),
+      ...(Object.keys(rest).length ? { begun: rest } : {}),
+    };
+    // Everyone who was on the job learns from it.
+    let levelled = false;
+    for (const crew of state.units) {
+      if (crew.tile !== unit.tile || crew.civ !== civ || crew.job !== id) continue;
+      const before = workerLevel(crew);
+      crew.experience++;
+      delete crew.job;
+      levelled ||= workerLevel(crew) > before;
+    }
+    finished.push({ tile: unit.tile, improvement: id, levelled });
+  }
+  return finished;
+}

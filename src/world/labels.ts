@@ -19,6 +19,18 @@ interface Label {
   box: { x: number; y: number } | null;
 }
 
+/** What a tile would give a city, shown on the map while the player looks inside that city. */
+export interface TileNote {
+  tile: number;
+  food: number;
+  wood: number;
+  ore: number;
+  /** A citizen works here. */
+  worked: boolean;
+  /** The player chose this tile. */
+  pinned: boolean;
+}
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 function element(name: string, className: string, text = ''): HTMLElement {
@@ -42,7 +54,13 @@ function badge({ units, civ }: Stack, colors: string[]): HTMLElement {
   return out;
 }
 
-/** City names and unit badges, drawn as page elements so the text stays sharp. */
+function noteLabel(note: TileNote): HTMLElement {
+  const out = element('span', `tile-note${note.worked ? ' worked' : ''}${note.pinned ? ' pinned' : ''}`);
+  for (const key of ['food', 'wood', 'ore'] as const) if (note[key]) out.append(element('b', key, String(note[key])));
+  return out;
+}
+
+/** City names, unit badges and tile notes, drawn as page elements so the text stays sharp. */
 export class Labels {
   readonly element = element('div', 'world-labels');
   private labels: Label[] = [];
@@ -52,13 +70,14 @@ export class Labels {
     this.element.setAttribute('aria-hidden', 'true');
   }
 
-  show(view: PlayerView, stacks: Stack[], colors: string[], land: Landscape) {
+  show(view: PlayerView, stacks: Stack[], colors: string[], land: Landscape, notes: TileNote[] = []) {
     this.labels = [];
     const add = (tile: number, rank: number, label: HTMLElement, above: number) => {
       const { x, z } = tileCentre(view.map, tile);
       const at = new Vector3(x, Math.max(0, land.heightAt(x, z)) + above, z);
       this.labels.push({ tile, rank, element: label, at, width: 0, height: 0, box: null });
     };
+    for (const note of notes) add(note.tile, -1, noteLabel(note), 0.1);
     const garrisons = new Map(stacks.map((stack) => [stack.tile, stack]));
     for (const city of view.cities) {
       const label = element('div', 'city-label');

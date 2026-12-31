@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { PlayerView } from '../rules/sight.ts';
+import type { TileNote } from '../world/labels.ts';
 import { World } from '../world/World.ts';
 import type { CivLook, WorldEvents } from '../world/World.ts';
 
@@ -10,6 +11,8 @@ interface Props extends WorldEvents {
   seed: string;
   selected: number;
   reach: number[];
+  /** What tiles give, written on the map. */
+  notes: TileNote[];
   /** The move that led to this view, to show the unit walking. */
   walk?: { unit: number; path: number[] };
   /** Where the camera starts, and how far out. */
@@ -19,7 +22,7 @@ interface Props extends WorldEvents {
 }
 
 /** Puts the 3D world on the page and keeps it in step with the game. */
-export function WorldCanvas({ view, civs, seed, selected, reach, walk, start, worldRef, onPick, onHour }: Props) {
+export function WorldCanvas({ view, civs, seed, selected, reach, notes, walk, start, worldRef, onPick, onHour }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'building' | 'ready' | 'unsupported'>('building');
 
@@ -67,6 +70,8 @@ export function WorldCanvas({ view, civs, seed, selected, reach, walk, start, wo
   }, [worldRef, state, start]);
 
   useEffect(() => worldRef.current?.select(selected, reach), [worldRef, selected, reach]);
+
+  useEffect(() => worldRef.current?.note(notes), [worldRef, notes]);
 
   return (
     <div ref={host} className="world">

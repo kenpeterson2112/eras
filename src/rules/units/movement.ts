@@ -9,7 +9,7 @@ import type { GameState, Unit } from '../state.ts';
 import { stackLimit } from './stacking.ts';
 
 /** What a move is worked out from. With fog, only tiles the civ has seen count as known. */
-type Board = Pick<GameState, 'map' | 'cities' | 'units'> & { fog?: Fog[] };
+type Board = Pick<GameState, 'map' | 'cities' | 'units' | 'works'> & { fog?: Fog[] };
 
 /** Whether this kind of unit can be on a tile at all. */
 export function canStandOn(map: GameMap, type: UnitType, tile: number, known = (_tile: number) => true): boolean {
@@ -19,8 +19,13 @@ export function canStandOn(map: GameMap, type: UnitType, tile: number, known = (
   return !isLand(map, tile) && (!type.coastOnly || neighbours(map, tile).some((n) => known(n) && isLand(map, n)));
 }
 
-/** Moves needed to step from one tile to the next. */
-export function stepCost(map: GameMap, type: UnitType, from: number, to: number): number {
+/** Whether a road runs through a tile. Every city has roads to its gates. */
+export const hasRoad = (board: Pick<Board, 'cities' | 'works'>, tile: number) => !!board.works[tile]?.road || !!cityAt(board, tile);
+
+/** Moves needed to step from one tile to the next. A road carries over any terrain or river. */
+export function stepCost(board: Board, type: UnitType, from: number, to: number): number {
+  const { map } = board;
+  if (type.domain === 'land' && hasRoad(board, from) && hasRoad(board, to)) return content.rules.movement.road;
   const river = !type.ignoresRivers && riverBetween(map, from, to) ? content.rules.movement.riverCrossing : 0;
   return terrainType(map.terrain[to]).moves + river;
 }
@@ -38,7 +43,7 @@ export function stepRule(board: Board, unit: Unit): (from: number, to: number, l
     const city = cityAt(board, to);
     if (left <= 0 || !known(to) || !canStandOn(map, type, to, known)) return null;
     if (enemies.has(to) || (city && city.civ !== unit.civ)) return null;
-    const cost = stepCost(map, type, from, to);
+    const cost = stepCost(board, type, from, to);
     if (cost > left && !(from === start && rested && firstStepAlwaysAllowed)) return null;
     const stopped = enemyNeighbourEndsMove && neighbours(map, to).some((n) => enemies.has(n));
     return stopped ? 0 : Math.max(0, left - cost);

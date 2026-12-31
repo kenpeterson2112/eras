@@ -37,10 +37,41 @@
   "cities": {
     "source": "Design doc: Storage, build slots and gold; City growth (decided). The doc sets no city radius, spacing or barred terrain; those three are assumed",
     "radius": 2,
+    "centreAtLeast": { "food": 2, "wood": 2, "ore": 2 },
     "closestTogether": 3,
     "cannotFoundOn": ["mountains"],
     "buildSlotSizes": [1, 3, 7, 15, 25],
     "sizeCapWithoutAqueduct": 8
+  },
+  "growth": {
+    "source": "Design doc: City growth. Decided: 10 food for size 2, then 5 more per size, steeper at higher sizes. Proposed: 2 food per citizen, and where and how the steep part begins",
+    "eatsPerCitizen": 2,
+    "firstBox": 10,
+    "perSize": 5,
+    "steepAboveSize": 8,
+    "steepStep": 2
+  },
+  "building": {
+    "source": "Design doc: Storage, build slots and gold (decided), which leaves the numbers open. All proposals",
+    "store": 30,
+    "storePerSize": 5,
+    "mostPerTurn": 5,
+    "mostPerTurnPerSize": 1,
+    "longestQueue": 8
+  },
+  "citizens": {
+    "source": "Assumed. How a city picks its own tiles: what each resource is worth to it, and the spare food it wants first",
+    "focus": {
+      "balanced": { "name": "Balanced", "food": 1, "wood": 1.7, "ore": 1.7, "spareFood": 4 },
+      "food": { "name": "Food", "food": 5, "wood": 1, "ore": 1, "spareFood": 99 },
+      "wood": { "name": "Wood", "food": 1, "wood": 5, "ore": 1.5, "spareFood": 0 },
+      "ore": { "name": "Ore", "food": 1, "wood": 1.5, "ore": 5, "spareFood": 0 }
+    }
+  },
+  "workers": {
+    "source": "Design doc: Workers and engineers. Decided: each worker levels up from what it finishes. The numbers are proposals",
+    "speedPerLevel": 0.25,
+    "levelsAt": [3, 8, 16]
   },
   "research": {
     "source": "Design doc: Leaving an era; Catch-up bonus (decided, caps pending)",

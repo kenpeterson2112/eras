@@ -24,6 +24,8 @@ export class CameraRig {
   pullBack = 1;
   land?: Landscape;
   private y = 0;
+  /** Pixels hidden at the bottom of the screen: now, and where that is heading. */
+  private covered = { now: 0, goal: 0 };
   private canvas: HTMLCanvasElement;
   private onTap: (x: number, y: number) => void;
   private fingers = new Map<number, { x: number; y: number }>();
@@ -79,6 +81,12 @@ export class CameraRig {
     }
   }
 
+  /** Lifts the picture clear of something covering the bottom of the screen. */
+  cover(pixels: number, atOnce = false) {
+    this.covered.goal = pixels;
+    if (atOnce) this.covered.now = pixels;
+  }
+
   resize(width: number, height: number) {
     const { camera } = this;
     camera.aspect = width / height;
@@ -95,6 +103,10 @@ export class CameraRig {
     }
     const ease = 1 - Math.exp(-seconds * 9);
     for (const key of ['x', 'z', 'distance', 'yaw'] as const) now[key] += (goal[key] - now[key]) * ease;
+    const { covered, canvas } = this;
+    covered.now += (covered.goal - covered.now) * ease;
+    if (covered.now < 0.5 && !covered.goal) camera.clearViewOffset();
+    else camera.setViewOffset(canvas.clientWidth, canvas.clientHeight, 0, covered.now / 2, canvas.clientWidth, canvas.clientHeight);
     this.y += (this.groundAt(now.x, now.z) - this.y) * (1 - Math.exp(-seconds * 3));
     // Low and close for looking around, high and steep for the whole map.
     const tilt = mix(0.5, 1.08, Math.sqrt(smooth(NEAREST, 60, now.distance)));

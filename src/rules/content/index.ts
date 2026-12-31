@@ -1,6 +1,7 @@
 import buildings from '../../../data/buildings.json' with { type: 'json' };
 import eras from '../../../data/eras.json' with { type: 'json' };
 import governments from '../../../data/governments.json' with { type: 'json' };
+import improvements from '../../../data/improvements.json' with { type: 'json' };
 import leaders from '../../../data/leaders.json' with { type: 'json' };
 import map from '../../../data/map.json' with { type: 'json' };
 import puzzles from '../../../data/puzzles.json' with { type: 'json' };
@@ -17,7 +18,7 @@ export type * from './schema.ts';
 
 function load() {
   const result = checkContent({
-    buildings, eras, governments, leaders, map, puzzles, resources, rules, setup, techs, terrain, units, wonders,
+    buildings, eras, governments, improvements, leaders, map, puzzles, resources, rules, setup, techs, terrain, units, wonders,
   });
   if (!result.ok)
     throw new Error(result.issues.map((i) => `data/${i.file}.json ${i.path.join('.')}: ${i.message}`).join('\n'));
@@ -29,6 +30,7 @@ function load() {
     techs: c.techs.techs,
     techLinks: c.techs.links,
     buildings: c.buildings.buildings,
+    improvements: c.improvements.improvements,
     resources: c.resources.resources,
     leaders: c.leaders.leaders,
     governments: c.governments.governments,
@@ -46,6 +48,8 @@ export type Content = typeof content;
 
 const terrainById = new Map(content.terrain.map((t) => [t.id, t]));
 const unitById = new Map(content.units.map((u) => [u.id, u]));
+const buildingById = new Map(content.buildings.map((b) => [b.id, b]));
+const improvementById = new Map(content.improvements.map((i) => [i.id, i]));
 const leaderById = new Map(content.leaders.map((l) => [l.id, l]));
 
 function find<T>(rows: Map<string, T>, id: string): T {
@@ -55,4 +59,6 @@ function find<T>(rows: Map<string, T>, id: string): T {
 }
 export const terrainType = (id: string) => find(terrainById, id);
 export const unitType = (id: string) => find(unitById, id);
+export const buildingType = (id: string) => find(buildingById, id);
+export const improvementType = (id: string) => find(improvementById, id);
 export const leaderOf = (id: string) => find(leaderById, id);
