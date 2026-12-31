@@ -849,6 +849,96 @@ input[type='text'] {
   flex: 0 1 190px;
   min-height: 50px;
 }
+.auto-end {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 54px;
+  min-height: 50px;
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  background: rgb(10 16 64 / 0.85);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.auto-end input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--crystal);
+}
+.auto-end:focus-within {
+  outline: 3px solid var(--crystal);
+  outline-offset: 2px;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.discovery {
+  width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 22px 22px 20px;
+  border-color: var(--gold);
+  color: var(--ink);
+  text-align: center;
+  animation: discovery 0.35s ease-out;
+}
+.discovery::backdrop {
+  background: rgb(6 8 34 / 0.66);
+}
+.discovery svg {
+  display: block;
+  width: 168px;
+  margin: 0 auto;
+}
+.discovery .rays {
+  fill: var(--gold);
+  opacity: 0.4;
+}
+.discovery .walls {
+  fill: #c79a63;
+}
+.discovery .door {
+  fill: #3a2415;
+}
+.discovery .roof {
+  fill: var(--gold);
+}
+.discovery .ground {
+  fill: var(--deep);
+}
+.discovery .eyebrow {
+  margin: 8px 0 0;
+  color: var(--gold);
+  font-weight: 800;
+}
+.discovery h2 {
+  margin: 2px 0 6px;
+  font: 700 30px/1.15 var(--display);
+}
+.discovery div p {
+  margin: 0;
+  font-size: 17px;
+}
+.discovery .button {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 18px;
+  font-size: 18px;
+}
+@keyframes discovery {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
 .panel-actions {
   display: flex;
   flex-wrap: wrap;

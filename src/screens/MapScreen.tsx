@@ -17,11 +17,13 @@ import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
 import type { Walk, World } from '../world/World.ts';
 import { CityPanel } from './CityPanel.tsx';
+import { Discovery } from './Discovery.tsx';
 import { TilePanel } from './TilePanel.tsx';
+import { useAutoEndTurn } from './useAutoEndTurn.ts';
 import { PLAYER } from './useGame.ts';
 import type { Playing } from './useGame.ts';
 import { ViewControls } from './ViewControls.tsx';
-import { count, describe, percent } from './words.ts';
+import { count, describe, discoveries, percent } from './words.ts';
 import { WorldCanvas } from './WorldCanvas.tsx';
 
 interface Props {
@@ -71,6 +73,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const world = useRef<World>(null);
   const [picked, setPicked] = useState<Pick>();
   const [hour, setHour] = useState(16.5);
+  /** The game whose discoveries the player has already read about. */
+  const [read, setRead] = useState<Playing>();
   const game = playing?.game;
 
   const view = useMemo(() => (game ? playerView(game, PLAYER) : mapPreview(map)), [game, map]);
@@ -152,8 +156,9 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     () => playing?.events.filter((event) => event.type === 'moved').filter(({ unit: id }) => view.units.some((u) => u.id === id && u.civ === view.civ)) ?? NO_WALKS,
     [playing, view],
   );
-  // A unit lost in a fight hands over too.
-  const spent = pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
+  const found = playing && read !== playing ? discoveries(playing.events, view) : [];
+  // A unit lost in a fight hands over too. Everything waits while the player reads about a discovery.
+  const spent = !found.length && pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
   const fought = playing?.events.some((event) => event.type === 'battle' || event.type === 'shot');
   useEffect(() => {
     if (spent === undefined) return;
@@ -162,6 +167,16 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     const wait = setTimeout(() => goNext(spent), (fought ? 1300 : 300) + steps * SECONDS_PER_TILE * 1000);
     return () => clearTimeout(wait);
   }, [spent, picked, game]);
+
+  const endTurn = () => {
+    // Nothing picked means the first unit that can move.
+    setPicked(undefined);
+    send({ type: 'end-turn' });
+  };
+  const [autoEnd, setAutoEnd] = useAutoEndTurn(
+    { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && tile < 0 && !idle.length && !found.length },
+    endTurn,
+  );
 
   // Each turn opens on the oldest unit that can move.
   useEffect(() => {
@@ -243,6 +258,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         ))}
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
+      {found.length > 0 && <Discovery key={game?.history.length} found={found} onClose={() => setRead(playing)} />}
       <footer className="dock" ref={dock}>
         {city && !myCities.some((c) => c.pins.length) && <p className="city-hint">Tap a tile to put a citizen to work there</p>}
         {city && (
@@ -345,14 +361,15 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             <button
               type="button"
               className="button go"
-              onClick={() => {
-                // Nothing picked means the first unit that can move.
-                setPicked(undefined);
-                send({ type: 'end-turn' });
-              }}
+              onClick={endTurn}
             >
               End turn
             </button>
+            <label className="auto-end">
+              <input type="checkbox" checked={autoEnd} onChange={(e) => setAutoEnd(e.target.checked)} />
+              Auto
+              <span className="unseen"> end turn once every unit has its orders</span>
+            </label>
           </div>
         ) : (
           <div className="dock-buttons">

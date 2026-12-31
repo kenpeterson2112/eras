@@ -96,6 +96,10 @@ Assumed:
 - Go to (Ken, Dec 31): hold a tile to send the picked unit there, over as many turns as it takes. It goes on by itself as each turn
   begins, and the unit cycle skips it. Assumed: land nobody has seen counts as open ground until the unit gets there, and a trip
   ends when raiders come within 2 tiles or there is no way on. Any other order ends it too.
+- Auto end turn (Ken, Dec 31): a tick box beside End turn. A turn then ends by itself once every unit has its orders. A turn with no
+  unit to order always waits for the button. Assumed: it also waits while a city has nothing to build or a panel is open, and the
+  browser remembers the choice.
+- What a discovery hut gives is shown in a window of its own (Ken, Dec 31).
 - Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
   unit sleeps on, and defends better. Dug-in camp guards wake nobody.
 - Units keep their costs until upkeep arrives in stage 7 (Ken, Dec 31).
