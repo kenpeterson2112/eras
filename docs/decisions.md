@@ -99,6 +99,9 @@ Assumed:
 - The city screen is a low panel, a third of a phone's height at most, and the rest of the screen shows the city's land.
   Buildings that do nothing yet are kept off its list until the stage that gives them a use.
 - Workers cannot enter mountains, so a mountain gives 3 ore at most early on. Engineers can improve them in a later era.
+- Agreed for stage 7 (Dec 31): a "finish now" button in the city pays gold to complete what is being built, at 2 gold for each
+  wood or ore still missing, the same rate as an instant repair. Once per city per turn, and never for wonders.
+  This comes on top of gold raising a city's per-turn limits, as the design doc has it.
 - Idea for stage 7: place some strategic and luxury resources on mountains.
 - A start spot needs room around it that can be reached without crossing mountains.
 
@@ -122,7 +125,7 @@ and back out, with no cut. The city panel already lies over the live map, so thi
 - [x] Stage 4: battles, archers, fortifying, veterans, barbarians, huts, galleys carrying units, gold and repairs
 - [ ] Stage 5: research, links, level 3 unlocks, leaving an era, catch-up
 - [ ] Stage 6: computer rivals and the simulation
-- [ ] Stage 7: special resources, trade, routes, upkeep, corruption, happiness
+- [ ] Stage 7: special resources, trade, routes, upkeep, corruption, happiness, finishing projects with gold
 - [ ] Stage 8: diplomacy, culture, borders, capture, governments
 - [ ] Stage 9: intervention charges, leader specialties, two puzzles
 - [ ] Stage 10: wonders, victories, Final era
