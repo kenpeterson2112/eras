@@ -5,6 +5,7 @@ import { playerView } from '../src/rules/sight.ts';
 import { BARBARIANS } from '../src/rules/state.ts';
 import type { GameState, Unit } from '../src/rules/state.ts';
 import { routeTo, turnsAlong } from '../src/rules/units/journey.ts';
+import { reachable } from '../src/rules/units/movement.ts';
 import { waitingUnits } from '../src/rules/units/waiting.ts';
 import { openRecord, SAVE_VERSION } from '../src/saves/format.ts';
 import { drawn, gameOn, unit } from './drawn.ts';
@@ -109,6 +110,21 @@ describe('going somewhere far away', () => {
     for (let i = 0; i < 3; i++) boarding = round(boarding).state;
     expect(boarding.units[1]).toMatchObject({ tile: 1, aboard: ship.id });
     expect(boarding.units[1].goal).toBeUndefined();
+  });
+
+  it('lets a ship onto a coastal tile it can see, whether or not the land beside it has been seen', () => {
+    // The ship starts by the near shore. The far shore is still dark, but the water in front of it is not.
+    const map = drawn('gggdggggg', 'gwwdggggg', 'gggwwwwww', 'dddddgggg');
+    const ship = unit('galley', 11);
+    const state = gameOn(map, [ship]);
+    state.civs[0].explored = map.terrain.map((kind, tile) => kind === 'shallows' || tile === 11);
+    const view = playerView(state, 0);
+    const shallows = [21, 22, 23];
+    expect([...reachable(view, ship).keys()]).toEqual(expect.arrayContaining(shallows));
+    expect(play(state, { type: 'move', unit: ship.id, to: 23 }).state.units[0].tile).toBe(23);
+    const trip = send(state, ship, 26);
+    expect(trip.events.at(-1)).toMatchObject({ type: 'sent', turns: 1 });
+    expect(round(trip.state).state.units[0].tile).toBe(26);
   });
 
   it('is kept in a save', () => {

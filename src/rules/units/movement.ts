@@ -11,12 +11,12 @@ import { stackLimit } from './stacking.ts';
 /** What a move is worked out from. With fog, only tiles the civ has seen count as known. */
 type Board = Pick<GameState, 'map' | 'cities' | 'units' | 'works'> & { fog?: Fog[] };
 
-/** Whether this kind of unit can be on a tile at all. */
-export function canStandOn(map: GameMap, type: UnitType, tile: number, known = (_tile: number) => true): boolean {
+/** Whether this kind of unit can be on a tile at all. A seen tile tells whether it is by the coast, even if the land beside it is still unseen. */
+export function canStandOn(map: GameMap, type: UnitType, tile: number): boolean {
   const { onlyFor } = terrainType(map.terrain[tile]);
   if (onlyFor && !onlyFor.includes(type.kind)) return false;
   if (type.domain === 'land') return isLand(map, tile);
-  return !isLand(map, tile) && (!type.coastOnly || neighbours(map, tile).some((n) => known(n) && isLand(map, n)));
+  return !isLand(map, tile) && (!type.coastOnly || neighbours(map, tile).some((n) => isLand(map, n)));
 }
 
 /** Whether a road runs through a tile. Every city has roads to its gates. */
@@ -51,7 +51,7 @@ export function stepRule(board: Board, unit: Unit): (from: number, to: number, l
     if (left <= 0 || !known(to)) return null;
     if (enemies.has(to) || (city && city.civ !== unit.civ)) return null;
     const boards = type.domain === 'land' && !isLand(map, to);
-    if (boards ? !shipWithRoom(board, unit.civ, to) : !canStandOn(map, type, to, known)) return null;
+    if (boards ? !shipWithRoom(board, unit.civ, to) : !canStandOn(map, type, to)) return null;
     // Getting on or off a ship takes the rest of the turn.
     if (boards || (type.domain === 'land' && !isLand(map, from))) return 0;
     const cost = stepCost(board, type, from, to);

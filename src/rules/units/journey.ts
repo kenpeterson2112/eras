@@ -30,7 +30,7 @@ function movesToGo(board: Known, unit: Unit, goal: number): Map<number, number> 
   const open = (tile: number) =>
     !blocked.has(tile) &&
     (!known(tile) ||
-      canStandOn(map, type, tile, known) ||
+      canStandOn(map, type, tile) ||
       (tile === goal && type.domain === 'land' && !isLand(map, tile) && !!shipWithRoom(board, unit.civ, tile)));
   const best = new Map<number, number>();
   if (fog[goal] === undefined || !open(goal)) return best;
