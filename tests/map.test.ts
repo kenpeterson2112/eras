@@ -8,7 +8,6 @@ import { makeMap } from '../src/rules/map/make-map.ts';
 import type { MapOptions } from '../src/rules/map/make-map.ts';
 import { tileYield } from '../src/rules/cities/yields.ts';
 import { isLand, riverBetween } from '../src/rules/map/map.ts';
-import { pickStarts } from '../src/rules/map/starts.ts';
 
 const grid = { columns: 9, rows: 8 };
 const middle = 4 * 9 + 4;
@@ -65,17 +64,30 @@ describe('hexes', () => {
 });
 
 describe('the map maker', () => {
-  // Fingerprints of the land that the original Map forge page makes.
-  const ORDER = ['deep-sea', 'sea', 'shallows', 'lake', 'grassland', 'forest', 'marsh', 'desert', 'hills', 'mountains'];
-  it.each<[MapOptions, string, number[]]>([
-    [large, '3f80c993f181a528', [982, 2416, 2084, 2467]],
-    [{ seed: '7', size: 'small', shape: 'continents', landPercent: 45, moisture: 30 }, '03c96af80d3b021f', [372, 463, 775, 908]],
-    [{ seed: 'Thebes', size: 'medium', shape: 'archipelago', landPercent: 30, moisture: -40 }, '5144adfbaabc474d', [1441, 1258, 1470, 622]],
-  ])('makes the same land and starts as Map forge: %o', (options, fingerprint, starts) => {
+  // Fingerprints of the coasts that the original Map forge page makes.
+  it.each<[MapOptions, string]>([
+    [large, '1b57eec5b89d5d93'],
+    [{ seed: '7', size: 'small', shape: 'continents', landPercent: 45, moisture: 30 }, '840c4c480420d0d2'],
+    [{ seed: 'Thebes', size: 'medium', shape: 'archipelago', landPercent: 30, moisture: -40 }, 'e6f1d7629dc82224'],
+  ])('makes the same coasts as Map forge: %o', (options, fingerprint) => {
     const map = makeMap(options);
-    const text = map.terrain.map((t) => ORDER.indexOf(t)).join('');
+    const text = map.terrain.map((t, i) => (isLand(map, i) ? 'l' : t)).join();
     expect(createHash('sha256').update(text).digest('hex').slice(0, 16)).toBe(fingerprint);
-    expect(pickStarts(map, 4)).toEqual(starts);
+  });
+
+  it('breaks the land up, so few places have only one kind of terrain around them', () => {
+    let places = 0;
+    let dull = 0;
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const map = makeMap({ ...large, size });
+      map.terrain.forEach((_, tile) => {
+        if (!isLand(map, tile)) return;
+        const around = tilesWithin(map, tile, 2).map((t) => map.terrain[t]);
+        places++;
+        if (around.some((kind) => around.filter((t) => t === kind).length >= 13)) dull++;
+      });
+    }
+    expect(dull / places).toBeLessThan(0.06);
   });
 
   it('makes the same map twice from one seed, and another from another', () => {

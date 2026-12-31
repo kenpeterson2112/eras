@@ -3,7 +3,9 @@ import { landOwners } from '../src/rules/cities/land.ts';
 import { content, unitType } from '../src/rules/content/index.ts';
 import { distance, neighbours, tilesWithin } from '../src/rules/map/hex.ts';
 import type { GameMap } from '../src/rules/map/map.ts';
-import { defaultSetup, newGame } from '../src/rules/new-game.ts';
+import { balanceStarts } from '../src/rules/map/starts.ts';
+import { defaultSetup, makeWorld, newGame } from '../src/rules/new-game.ts';
+import { dice } from '../src/rules/random.ts';
 import { playerView, visibleTiles } from '../src/rules/sight.ts';
 import type { Fog } from '../src/rules/sight.ts';
 import type { City, Unit } from '../src/rules/state.ts';
@@ -68,6 +70,34 @@ describe('start spots', () => {
   });
 });
 
+describe('fair starts', () => {
+  const options = content.map.starts.needs;
+  const around = (map: GameMap, start: number) =>
+    tilesWithin(map, start, content.rules.cities.radius).filter((t) => t !== start).map((t) => map.terrain[t]);
+
+  it('put food, forest and hills in reach of every first city, on every kind of map', () => {
+    for (const size of ['small', 'large'] as const)
+      for (const shape of ['continents', 'islands', 'archipelago'] as const)
+        for (let seed = 1; seed <= 5; seed++) {
+          const { map, starts } = makeWorld({ ...defaultSetup(String(seed)), size, shape });
+          expect(starts).toHaveLength(4);
+          for (const start of starts)
+            for (const { terrain, atLeast } of options)
+              expect(around(map, start).filter((t) => terrain.includes(t)).length).toBeGreaterThanOrEqual(atLeast);
+        }
+  });
+
+  it('change only the land in reach, and leave the map they were given alone', () => {
+    const map = drawn(...Array.from({ length: 9 }, () => 'ggggggggg'));
+    const start = 4 * 9 + 4;
+    const fair = balanceStarts(map, [start], dice(1));
+    expect(new Set(map.terrain)).toEqual(new Set(['grassland']));
+    const changed = fair.terrain.flatMap((t, i) => (t === map.terrain[i] ? [] : [i]));
+    expect(changed).toHaveLength(6);
+    for (const tile of changed) expect([1, 2]).toContain(distance(map, tile, start));
+  });
+});
+
 describe('sight and fog', () => {
   const seen = (map: GameMap, type: string) => visibleTiles({ map, cities: [], units: [unit(type, CENTRE)] }, 0).filter(Boolean).length;
 
@@ -121,6 +151,14 @@ describe('whose go it is', () => {
     expect(nextWaiting(view, 11)?.id).toBe(14);
     expect(nextWaiting(view, 14)?.id).toBe(10);
     expect(nextWaiting({ civ: 0, units: [a] }, 10)).toBeUndefined();
+  });
+
+  it('puts units made this turn at the top', () => {
+    const [a, b, c, d] = [0, 1, 2, 3].map((i) => ({ ...unit('scout', i), id: i + 10, ...(i > 1 && { fresh: true }) }));
+    const view = { civ: 0, units: [a, b, c, d] };
+    expect(waitingUnits(view).map((u) => u.id)).toEqual([12, 13, 10, 11]);
+    expect(nextWaiting(view, 13)?.id).toBe(10);
+    expect(nextWaiting(view, 11)?.id).toBe(12);
   });
 });
 

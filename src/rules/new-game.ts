@@ -3,7 +3,7 @@ import { content, leaderOf, unitType } from './content/index.ts';
 import { distance, tileCount, tilesWithin } from './map/hex.ts';
 import { makeMap } from './map/make-map.ts';
 import type { GameMap } from './map/map.ts';
-import { pickStarts } from './map/starts.ts';
+import { balanceStarts, pickStarts } from './map/starts.ts';
 import { diceFor, shuffled } from './random.ts';
 import { visibleTiles } from './sight.ts';
 import type { GameState, Setup } from './state.ts';
@@ -12,8 +12,21 @@ import { stackLimit } from './units/stacking.ts';
 
 export const defaultSetup = (seed: string): Setup => ({ ...content.setup.defaults, realm: '', seed });
 
-/** Starts a game. Pass the map if it has already been made for a preview. */
-export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState {
+/** A map ready to play on, and a start spot for each civ. */
+export interface NewWorld {
+  map: GameMap;
+  starts: number[];
+}
+
+/** Makes the map for a game, with a fair start for everyone. */
+export function makeWorld(setup: Setup): NewWorld {
+  const map = makeMap(setup);
+  const starts = pickStarts(map, setup.rivals + 1);
+  return { map: balanceStarts(map, starts, diceFor(setup.seed, 'starts')), starts };
+}
+
+/** Starts a game. Pass the world if it has already been made for a preview. */
+export function newGame(setup: Setup, { map, starts: spots }: NewWorld = makeWorld(setup)): GameState {
   const opening = content.setup.openings.find((o) => o.id === setup.opening);
   if (!opening) throw new Error(`No opening called "${setup.opening}"`);
   const leader = leaderOf(setup.leader);
@@ -21,7 +34,7 @@ export function newGame(setup: Setup, map: GameMap = makeMap(setup)): GameState 
   const others = shuffled(content.leaders.filter((l) => l.id !== leader.id), roll);
   const leaders = [leader, ...others.slice(0, setup.rivals)];
   // Shuffled, so the player's spot is not always the best one.
-  const starts = shuffled(pickStarts(map, leaders.length), roll);
+  const starts = shuffled(spots, roll);
   if (!starts.length) throw new Error('This map has no land to start on.');
 
   const state: GameState = {

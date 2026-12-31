@@ -97,6 +97,7 @@ function checkReferences(c: ContentFiles): Issue[] {
     });
   c.buildings.buildings.forEach((b, i) => isTerrain('buildings', ['buildings', i, 'tiles', 'on'], b.tiles?.on));
   c.improvements.improvements.forEach((m, i) => isTerrain('improvements', ['improvements', i, 'on'], m.on));
+  c.map.starts.needs.forEach((n, i) => isTerrain('map', ['starts', 'needs', i, 'terrain'], n.terrain));
   isTerrain('rules', ['cities', 'cannotFoundOn'], c.rules.cities.cannotFoundOn);
 
   const openings = unique('setup', 'openings', c.setup.openings);

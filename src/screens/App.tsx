@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { makeMap } from '../rules/map/make-map.ts';
-import type { GameMap } from '../rules/map/map.ts';
-import { defaultSetup, newGame } from '../rules/new-game.ts';
+import { defaultSetup, makeWorld, newGame } from '../rules/new-game.ts';
+import type { NewWorld } from '../rules/new-game.ts';
 import type { Setup } from '../rules/state.ts';
 import { MapScreen } from './MapScreen.tsx';
 import { SavesScreen } from './SavesScreen.tsx';
@@ -10,7 +9,7 @@ import { TitleScreen } from './TitleScreen.tsx';
 import { randomSeed } from './seed.ts';
 import { useGame } from './useGame.ts';
 
-type Menu = { name: 'title' } | { name: 'saves' } | { name: 'setup' } | { name: 'preview'; map: GameMap };
+type Menu = { name: 'title' } | { name: 'saves' } | { name: 'setup' } | { name: 'preview'; world: NewWorld };
 
 export function App() {
   const [setup, setSetup] = useState<Setup>(() => defaultSetup(randomSeed()));
@@ -19,7 +18,7 @@ export function App() {
 
   const preview = (next: Setup) => {
     setSetup(next);
-    setMenu({ name: 'preview', map: makeMap(next) });
+    setMenu({ name: 'preview', world: makeWorld(next) });
   };
   const toTitle = () => {
     leave();
@@ -27,17 +26,18 @@ export function App() {
   };
 
   // One screen for both, so beginning a previewed world does not build it again.
-  if (playing || menu.name === 'preview')
+  const map = playing?.game.map ?? (menu.name === 'preview' ? menu.world.map : undefined);
+  if (map)
     return (
       <MapScreen
         setup={playing?.game.setup ?? setup}
-        map={playing?.game.map ?? (menu.name === 'preview' ? menu.map : makeMap(setup))}
+        map={map}
         playing={playing}
         unsaved={unsaved}
         send={send}
         onBack={playing ? toTitle : () => setMenu({ name: 'setup' })}
         onAnother={() => preview({ ...setup, seed: randomSeed() })}
-        onBegin={() => menu.name === 'preview' && begin(newGame(setup, menu.map))}
+        onBegin={() => menu.name === 'preview' && begin(newGame(setup, menu.world))}
       />
     );
   if (menu.name === 'saves') return <SavesScreen onOpen={open} onBack={() => setMenu({ name: 'title' })} />;
