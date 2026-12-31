@@ -8,8 +8,10 @@ import { mapPreview, playerView } from '../rules/sight.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { City, Setup, Unit } from '../rules/state.ts';
 import { reachable } from '../rules/units/movement.ts';
+import { nextWaiting, waitingUnits } from '../rules/units/waiting.ts';
 import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
 import type { TileNote } from '../world/labels.ts';
+import { SECONDS_PER_TILE } from '../world/units.ts';
 import type { World } from '../world/World.ts';
 import { CityPanel } from './CityPanel.tsx';
 import { TilePanel } from './TilePanel.tsx';
@@ -40,6 +42,8 @@ interface Pick {
   unit?: number;
   /** The unit picked before this one, if it could move here. */
   mover?: number;
+  /** The unit was just given an order. Once it is done for the turn, the next unit takes over. */
+  ordered?: boolean;
   /** Looking inside the city on this tile. */
   inside?: boolean;
 }
@@ -71,7 +75,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     [game],
   );
   const mine = view.units.filter((unit) => unit.civ === view.civ);
-  const waiting = mine.filter((unit) => unit.movesLeft > 0 && !unit.job);
+  const waiting = waitingUnits(view);
   const myCities = view.cities.filter((city) => city.civ === view.civ);
   const idle = myCities.filter((city) => !city.projects.length);
 
@@ -99,9 +103,19 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const choose = (to: Omit<Pick, 'map' | 'playing'>) => setPicked({ map, playing: !!game, ...to });
   const enter = (next: City) => choose({ tile: next.tile, inside: true });
   const chooseUnit = (next: Unit) => choose({ tile: next.tile, unit: next.id });
+  /** Hands over to the next unit that can move and brings it to the middle, or puts the panel away. */
+  const goNext = (after?: number) => {
+    const next = nextWaiting(view, after);
+    if (!next) return choose({ tile: -1 });
+    chooseUnit(next);
+    world.current?.lookAt(next.tile, city ? CLOSE : undefined);
+  };
+  const order = (command: Command & { unit: number }, at: number) => {
+    choose({ tile: at, unit: command.unit, ordered: true });
+    send(command);
+  };
   const move = (id: number, to: number) => {
-    choose({ tile: to, unit: id });
-    send({ type: 'move', unit: id, to });
+    order({ type: 'move', unit: id, to }, to);
   };
   const onPick = (at: number) => {
     if (city && notes.some((note) => note.tile === at)) return send({ type: 'pin', city: city.id, tile: at });
@@ -115,26 +129,42 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     else choose({ tile: at, unit: (own.find((u) => u.movesLeft > 0) ?? own[0])?.id, mover: inReach ? unit.id : undefined });
   };
 
-  // The camera goes home when a game opens or a preview changes, not on every move.
+  const walk = playing?.events.find((event) => event.type === 'moved');
+  const spent = pick.ordered && unit && !waiting.includes(unit) ? unit.id : undefined;
+  useEffect(() => {
+    if (spent === undefined) return;
+    // Let the player see the unit arrive first.
+    const steps = walk?.unit === spent ? walk.path.length - 1 : 0;
+    const wait = setTimeout(() => goNext(spent), 300 + steps * SECONDS_PER_TILE * 1000);
+    return () => clearTimeout(wait);
+  }, [spent, picked, game]);
+
+  // Each turn opens on the oldest unit that can move.
+  useEffect(() => {
+    if (waiting[0]) world.current?.lookAt(waiting[0].tile);
+  }, [game?.turn]);
+
+  // Where the camera starts when a game opens or a preview changes: on the first unit to move, or at home.
   const opened = useRef<{ key: unknown; at: ReturnType<typeof homeOf> }>(undefined);
   const key = playing?.id ?? map;
-  if (opened.current?.key !== key) opened.current = { key, at: homeOf(view) };
+  if (opened.current?.key !== key) opened.current = { key, at: waiting[0] ? { tile: waiting[0].tile, distance: CLOSE } : homeOf(view) };
 
-  // Looking inside a city brings all its land into the part of the screen that is left.
+  // A unit or city takes the middle of the part of the screen that the panel leaves clear.
   const dock = useRef<HTMLElement>(null);
   const cityTile = city?.tile;
+  const unitId = unit?.id;
   useEffect(() => {
+    if (cityTile === undefined && unitId === undefined) return;
     const fit = () => {
-      world.current?.coverBottom(cityTile === undefined ? 0 : (dock.current?.offsetHeight ?? 0));
+      world.current?.coverBottom(dock.current?.offsetHeight ?? 0);
       if (cityTile !== undefined) world.current?.lookAt(cityTile, window.innerWidth < NARROW ? 19 : 15);
     };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [cityTile]);
+  }, [cityTile, unitId]);
 
   const era = game && content.eras.find((e) => e.id === game.civs[PLAYER].era);
-  const nextUnit = waiting[(waiting.findIndex((u) => u.id === unit?.id) + 1) % waiting.length];
   const founder = unit && unitType(unit.type).foundsCities ? unit : undefined;
   const cannotFound = founder && whyNotFound(view, founder);
   const jobs =
@@ -143,7 +173,6 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
       : [];
   const farmhand = unit && unitType(unit.type).improvesLand && view.works[unit.tile]?.improvement;
   const messages = playing?.refused ? [playing.refused] : playing ? describe(playing.events, view) : [];
-  const walk = playing?.events.find((event) => event.type === 'moved');
 
   return (
     <main className="map-screen">
@@ -195,7 +224,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             city={city}
             worked={worked}
             send={send}
-            onClose={() => choose({ tile: -1 })}
+            onClose={() => goNext()}
             onNext={myCities.length > 1 ? () => enter(myCities[(myCities.indexOf(city) + 1) % myCities.length]) : undefined}
           />
         )}
@@ -206,7 +235,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             tile={tile}
             unit={unit}
             onUnit={chooseUnit}
-            onClose={() => choose({ tile: -1 })}
+            onClose={() => (unit ? goNext(unit.id) : choose({ tile: -1 }))}
           >
             {founder && !cannotFound && (
               <button
@@ -222,13 +251,13 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             )}
             {unit &&
               jobs.map(({ id, name }) => (
-                <button key={id} type="button" className="button" onClick={() => send({ type: 'improve', unit: unit.id, improvement: id })}>
+                <button key={id} type="button" className="button" onClick={() => order({ type: 'improve', unit: unit.id, improvement: id }, tile)}>
                   {name}
                   <small>{count(turnsToImprove(view.works, unit, id), 'turn')}</small>
                 </button>
               ))}
             {unit && !unit.job && !founder && (
-              <button type="button" className="button" onClick={() => send({ type: 'stay', unit: unit.id })}>
+              <button type="button" className="button" onClick={() => order({ type: 'stay', unit: unit.id }, tile)}>
                 {farmhand ? `Work the ${improvementType(farmhand).name.toLowerCase()}` : 'Stay here'}
               </button>
             )}
@@ -247,20 +276,17 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         )}
         {city ? null : game ? (
           <div className="dock-buttons">
-            {nextUnit && (
+            {waiting.length > 0 && (
               <button
                 type="button"
                 className="button"
-                onClick={() => {
-                  chooseUnit(nextUnit);
-                  world.current?.lookAt(nextUnit.tile);
-                }}
+                onClick={() => goNext(waiting.length > 1 ? unit?.id : undefined)}
               >
                 Next unit
                 <small>{waiting.length} can move</small>
               </button>
             )}
-            {!nextUnit && idle.length > 0 && (
+            {!waiting.length && idle.length > 0 && (
               <button type="button" className="button" onClick={() => enter(idle[0])}>
                 Choose a build
                 <small>{idle.length === 1 ? `${idle[0].name} is idle` : `${idle.length} cities are idle`}</small>
@@ -270,8 +296,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
               type="button"
               className="button go"
               onClick={() => {
-                // With no unit picked, the new turn opens on the first one that can move.
-                if (!unit) setPicked(undefined);
+                // Nothing picked means the first unit that can move.
+                setPicked(undefined);
                 send({ type: 'end-turn' });
               }}
             >

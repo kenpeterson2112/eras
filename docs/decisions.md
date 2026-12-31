@@ -62,6 +62,8 @@ Change any of these in `data/` if they are wrong.
 ## Decided while playing
 
 - Only scouts can enter mountains (Dec 30). Which units may enter a terrain is `onlyFor` in `terrain.json`.
+- Units take turns by themselves, oldest first. When one is done or put away, the next that can move is picked and
+  the map centres on it. Units told to stay or busy working are skipped. Stage 4 should skip fortified units too.
 - City names and unit badges stay on their own tile and never catch a tap, so the tile behind is always free.
 - The city screen is a low panel, a third of a phone's height at most, and the rest of the screen shows the city's land.
   Buildings that do nothing yet are kept off its list until the stage that gives them a use.

@@ -9,6 +9,7 @@ import type { Fog } from '../src/rules/sight.ts';
 import type { City, Unit } from '../src/rules/state.ts';
 import { canStandOn, reachable } from '../src/rules/units/movement.ts';
 import { stackLimit } from '../src/rules/units/stacking.ts';
+import { nextWaiting, waitingUnits } from '../src/rules/units/waiting.ts';
 import { city, drawn, unit } from './drawn.ts';
 
 const open = () => drawn('ggggggg', 'ggggggg', 'ggggggg', 'ggggggg', 'ggggggg');
@@ -107,6 +108,19 @@ describe('borders and stacks', () => {
     expect(stackLimit(board, 7, 0)).toBe(5);
     const shore = { map: drawn('gwwwwww', 'ggggggg'), cities: [city(0)] };
     expect([stackLimit(shore, 1, 0), stackLimit(shore, 1, 1), stackLimit(shore, 5, 0)]).toEqual([4, 3, 3]);
+  });
+});
+
+describe('whose go it is', () => {
+  it('goes round the units that can move, oldest first', () => {
+    const [a, b, c, d, e] = [0, 1, 2, 3, 4].map((i) => ({ ...unit('scout', i), id: i + 10 }));
+    const view = { civ: 0, units: [e, { ...c, job: 'stay' }, { ...b, movesLeft: 0 }, a, { ...d, civ: 1 }] };
+    expect(waitingUnits(view).map((u) => u.id)).toEqual([10, 14]);
+    expect(nextWaiting(view)?.id).toBe(10);
+    // From a unit that is itself done, on to the next oldest, then round again.
+    expect(nextWaiting(view, 11)?.id).toBe(14);
+    expect(nextWaiting(view, 14)?.id).toBe(10);
+    expect(nextWaiting({ civ: 0, units: [a] }, 10)).toBeUndefined();
   });
 });
 
