@@ -1,5 +1,6 @@
 import { landOwners } from '../cities/land.ts';
 import { content, improvementType, terrainType, unitType } from '../content/index.ts';
+import { isLand } from '../map/map.ts';
 import type { GameState, Unit, Works } from '../state.ts';
 
 type Board = Pick<GameState, 'map' | 'cities' | 'works'>;
@@ -19,6 +20,7 @@ export function whyNotImprove(board: Board, unit: Unit, id: string): string | nu
   const { on, name } = improvementType(id);
   const terrain = board.map.terrain[unit.tile];
   if (!unitType(unit.type).improvesLand) return `${unitType(unit.type).name} cannot improve land.`;
+  if (!isLand(board.map, unit.tile)) return 'There is no land here to work.';
   if (board.cities.some((city) => city.tile === unit.tile)) return 'The city already fills this tile.';
   if (isDone(board.works[unit.tile], id)) return `There is already a ${name.toLowerCase()} here.`;
   if (on && !on.includes(terrain)) return `A ${name.toLowerCase()} cannot go on ${terrainType(terrain).name.toLowerCase()}.`;
@@ -39,7 +41,7 @@ export function workLand(state: GameState, civ: number): { tile: number; improve
   const finished = [];
   for (const unit of state.units) {
     const id = unit.job;
-    if (unit.civ !== civ || !id || id === 'stay') continue;
+    if (unit.civ !== civ || !id || id === 'stay' || id === 'fortify') continue;
     const { begun = {}, ...works } = state.works[unit.tile] ?? {};
     const done = (begun[id] ?? 0) + workerSpeed(unit);
     if (done < improvementType(id).work - 1e-9) {

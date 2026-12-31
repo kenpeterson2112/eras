@@ -1,8 +1,8 @@
-import { buildingType, content, improvementType, terrainType, unitType } from '../content/index.ts';
-import type { Building } from '../content/index.ts';
+import { content, improvementType, terrainType, unitType } from '../content/index.ts';
 import { tilesWithin } from '../map/hex.ts';
 import type { GameMap } from '../map/map.ts';
 import type { City, GameState } from '../state.ts';
+import { workingBuildings } from './buildings.ts';
 import { eats, isFullGrown } from './growth.ts';
 import { landOwners } from './land.ts';
 
@@ -41,12 +41,10 @@ export function tileYield({ map, works, units }: Omit<Board, 'cities'>, tile: nu
 /** A worker told to stay adds to what the tile's improvement gives. */
 export const isWorkingLand = (unit: GameState['units'][number]) => unit.job === 'stay' && !!unitType(unit.type).improvesLand;
 
-const buildingsOf = (city: City): Building[] => city.buildings.map(buildingType);
-
 /** What a tile gives one city, counting its buildings, and a decent start on its own tile. */
 export function yieldFor(board: Omit<Board, 'cities'>, city: City, tile: number): Yield {
   const terrain = board.map.terrain[tile];
-  const extras = buildingsOf(city).flatMap(({ tiles }) => (tiles?.on.includes(terrain) ? [tiles.adds] : []));
+  const extras = workingBuildings(city).flatMap(({ tiles }) => (tiles?.on.includes(terrain) ? [tiles.adds] : []));
   const out = sum(tileYield(board, tile), ...extras);
   if (tile !== city.tile) return out;
   const least = content.rules.cities.centreAtLeast;
@@ -105,7 +103,7 @@ export function workedTiles(board: Board, civ: number, owners = landOwners(board
 /** What a city makes in a turn from the tiles it works, before its citizens eat. */
 export function cityYield(board: Omit<Board, 'cities'>, city: City, worked: number[]): Yield {
   const raw = sum(...[city.tile, ...worked].map((tile) => yieldFor(board, city, tile)));
-  const more = sum(...buildingsOf(city).map((building) => building.more ?? {}));
+  const more = sum(...workingBuildings(city).map((building) => building.more ?? {}));
   const whole = (key: keyof Yield) => Math.floor(raw[key] * (1 + more[key]) + 1e-9);
   return { food: whole('food'), wood: whole('wood'), ore: whole('ore') };
 }

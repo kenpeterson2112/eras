@@ -1,6 +1,6 @@
 import type { GameMap } from './map/map.ts';
 import type { Command } from './commands.ts';
-import type { Focus } from './content/index.ts';
+import type { BarbariansLevel, Focus, HutsLevel } from './content/index.ts';
 import type { MapOptions } from './map/make-map.ts';
 
 /** Everything chosen on the new game screen. */
@@ -10,13 +10,19 @@ export interface Setup extends MapOptions {
   realm: string;
   rivals: number;
   opening: string;
+  huts: HutsLevel;
+  barbarians: BarbariansLevel;
 }
+
+/** Who barbarians belong to: no civ, so they are not in the list of civs. */
+export const BARBARIANS = -2;
 
 export interface Civ {
   id: number;
   leader: string;
   realm: string;
   era: string;
+  gold: number;
   /** Tiles this civ has ever seen. */
   explored: boolean[];
 }
@@ -39,13 +45,15 @@ export interface City {
   /** Tiles the player has told citizens to work. */
   pins: number[];
   buildings: string[];
+  /** Buildings that do nothing until they are repaired. */
+  damaged: string[];
   /** Being built, first come first served. As many go at once as the city has build slots. */
   projects: Project[];
 }
 
-/** A unit or building a city can make. */
+/** A unit or building a city can make, or a damaged building it can mend. */
 export interface Item {
-  kind: 'unit' | 'building';
+  kind: 'unit' | 'building' | 'repair';
   id: string;
 }
 
@@ -70,12 +78,28 @@ export interface Unit {
   tile: number;
   movesLeft: number;
   hitPoints: number;
-  /** Things finished that count towards this unit's next level. */
+  /** Points towards this unit's next level: battles for fighters, finished jobs for workers. */
   experience: number;
+  /** Veteran levels earned. */
+  veteran: number;
   /** Made as this turn began, so it takes its orders first. */
   fresh?: boolean;
-  /** Something that goes on turn after turn: an improvement being built, or 'stay'. */
+  /** Something that goes on turn after turn: an improvement being built, 'fortify', or 'stay'. */
   job?: string;
+  /** The ship carrying it. */
+  aboard?: number;
+  /** The camp a barbarian came from. */
+  camp?: number;
+}
+
+/** A barbarian camp. */
+export interface Camp {
+  id: number;
+  tile: number;
+  /** The turn it appeared. */
+  since: number;
+  /** Civs that have come across it. */
+  foundBy: number[];
 }
 
 /** The whole game as one plain record. The rules read it; screens only draw it. */
@@ -92,6 +116,11 @@ export interface GameState {
   units: Unit[];
   /** Improvements and roads, by tile. */
   works: Record<number, Works>;
+  /** Tiles with a discovery hut nobody has opened. */
+  huts: number[];
+  camps: Camp[];
+  /** How many times the dice have come out, so each roll is a new one and a replay rolls the same. */
+  rolls: number;
   /** Every command so far. With the setup, this replays the whole game, unless it began in an older version. */
   history: { civ: number; command: Command }[];
 }

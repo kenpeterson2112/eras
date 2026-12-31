@@ -100,6 +100,10 @@ function checkReferences(c: ContentFiles): Issue[] {
   c.map.starts.needs.forEach((n, i) => isTerrain('map', ['starts', 'needs', i, 'terrain'], n.terrain));
   isTerrain('rules', ['cities', 'cannotFoundOn'], c.rules.cities.cannotFoundOn);
 
+  c.rules.huts.units.forEach((id, i) => {
+    if (!units.has(id)) issues.push({ file: 'rules', path: ['huts', 'units', i], message: `no unit called "${id}"` });
+  });
+
   const openings = unique('setup', 'openings', c.setup.openings);
   const { defaults } = c.setup;
   if (!openings.has(defaults.opening))

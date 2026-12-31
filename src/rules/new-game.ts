@@ -1,7 +1,8 @@
 import { addCity, addUnit } from './create.ts';
-import { content, leaderOf, unitType } from './content/index.ts';
+import { content, leaderOf, terrainType, unitType } from './content/index.ts';
 import { distance, tileCount, tilesWithin } from './map/hex.ts';
 import { makeMap } from './map/make-map.ts';
+import { isLand } from './map/map.ts';
 import type { GameMap } from './map/map.ts';
 import { balanceStarts, pickStarts } from './map/starts.ts';
 import { diceFor, shuffled } from './random.ts';
@@ -38,11 +39,12 @@ export function newGame(setup: Setup, { map, starts: spots }: NewWorld = makeWor
   if (!starts.length) throw new Error('This map has no land to start on.');
 
   const state: GameState = {
-    setup, turn: 1, active: 0, nextId: 0, map, civs: [], cities: [], units: [], works: {}, history: [],
+    setup, turn: 1, active: 0, nextId: 0, map, civs: [], cities: [], units: [], works: {}, huts: [], camps: [],
+    rolls: 0, history: [],
   };
   starts.forEach((start, civ) => {
     const realm = (civ === 0 && setup.realm.trim()) || leaders[civ].realm;
-    state.civs.push({ id: civ, leader: leaders[civ].id, realm, era: content.eras[0].id, explored: [] });
+    state.civs.push({ id: civ, leader: leaders[civ].id, realm, era: content.eras[0].id, gold: 0, explored: [] });
     if (opening.city) addCity(state, civ, start);
   });
   starts.forEach((start, civ) => {
@@ -51,11 +53,28 @@ export function newGame(setup: Setup, { map, starts: spots }: NewWorld = makeWor
     for (const group of opening.nearby) placeGroup(state, civ, group, start);
     for (const ship of opening.ships) placeGroup(state, civ, [ship], start);
   });
+  state.huts = placeHuts(state, starts);
   state.civs.forEach((civ, id) => {
     const scouted = new Set(opening.scouted ? tilesWithin(map, starts[id], opening.scouted) : []);
     civ.explored = visibleTiles(state, id).map((seen, tile) => seen || scouted.has(tile));
   });
   return state;
+}
+
+/** Discovery huts, spread over the land and away from every start. */
+function placeHuts({ setup, map, units }: GameState, starts: number[]): number[] {
+  const { landPerHut, fromStarts, apart } = content.rules.huts;
+  const each = landPerHut[setup.huts];
+  if (!each) return [];
+  const land = map.terrain.flatMap((_, tile) => (isLand(map, tile) ? [tile] : []));
+  const huts: number[] = [];
+  for (const tile of shuffled(land, diceFor(setup.seed, 'huts'))) {
+    if (huts.length >= Math.round(land.length / each)) break;
+    if (terrainType(map.terrain[tile]).onlyFor || units.some((unit) => unit.tile === tile)) continue;
+    if (starts.some((start) => distance(map, start, tile) < fromStarts)) continue;
+    if (huts.every((hut) => distance(map, hut, tile) >= apart)) huts.push(tile);
+  }
+  return huts;
 }
 
 function placeGroup(state: GameState, civ: number, group: string[], start: number) {

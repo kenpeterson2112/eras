@@ -12,6 +12,7 @@ export function addUnit(state: GameState, civ: number, type: string, tile: numbe
     movesLeft: unitType(type).moves,
     hitPoints: content.rules.combat.hitPoints,
     experience: 0,
+    veteran: 0,
   };
   state.units.push(unit);
   return unit;
@@ -33,6 +34,7 @@ export function addCity(state: GameState, civ: number, tile: number): City {
     focus: 'balanced',
     pins: [],
     buildings: first ? ['palace'] : [],
+    damaged: [],
     projects: [],
   };
   state.cities.push(city);

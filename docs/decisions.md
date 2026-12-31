@@ -25,7 +25,6 @@ Change any of these in `data/` if they are wrong.
 - City radius is 2 tiles.
 - Entering any water tile costs a ship 1 move.
 - Caravans and Envoys move 1 tile.
-- The Scout has no attack or defense yet.
 - The map is made of hexes, which the doc still lists as an open question.
 - Rivers run along tile edges, about one for every 28 land tiles. Their numbers are in `map.json`.
 - The map maker does not place plains or tundra, because Map forge does not either.
@@ -36,7 +35,7 @@ Change any of these in `data/` if they are wrong.
 - Founding a city needs a move left, and the settlers become the city.
 - City names after the capital are a list for each leader in `leaders.json`.
 - A move is planned from what the player can see. If something hidden is in the way, the unit stops short.
-- Until stage 6, rivals only settle, up to four cities, and put up buildings. They do not use workers yet.
+- Until stage 6, rivals only settle, up to four cities, keep one guard in each, and put up buildings. They do not use workers yet.
 - Classical and Medieval cities are drawn once a civ reaches those eras. Later eras use the Medieval look for now.
 
 ### Cities and workers
@@ -59,11 +58,39 @@ Change any of these in `data/` if they are wrong.
 - Everything in the Ancient list can be built from the start, until stage 5 brings research.
 - Left for later: clearing forest, selling extra stock, sending food between cities.
 
+### Fighting
+
+Agreed with Ken (Dec 31), in `rules.json`:
+
+- The loser of each round loses 2 hit points. Fortifying adds 50% defense, and a Palisade another 50% in its city.
+  Archers fortified in a city defend at 2, and gain nothing from fortifying in the open.
+- A shot is three rounds and takes at most half the target's health. Scouts have 0 attack and 1 defense.
+- 3 points make a veteran: 1 for a battle won or a camp cleared, half for a shot that hits.
+- Camps, raids and huts: how many, how often, and what they give.
+- Only barbarians can be fought until stage 6.
+- Raiders who reach a city with nobody to fight for it take half its wood and ore, cost it a citizen, damage one random building,
+  and leave. A city of size 1 keeps its citizen.
+- Units never upgrade within an era, only from an obsolete unit to a later one. Nothing is obsolete before the
+  Classical era, so upgrades are built then.
+- Gold starts now. Until stage 7 it only pays for repairs.
+
+Assumed:
+
+- A repair costs half of what the building did, or 2 gold for each point of that to have it at once.
+- A winner moves into the emptied tile, except siege units and any unit that would leave a city to do it.
+- Fortifying takes the rest of the turn. Units heal every turn, whatever they did.
+- Half of all camps come at once on the first day, out of everyone's sight, and at least 5 tiles from each other.
+  Raiders only set out for a city within 14 tiles on foot, and leave a unit in the open alone if their odds are below 40%.
+- A hut only gives a settlement where the realm could have founded a city itself, and once it has a capital. Otherwise it gives a unit.
+- Boarding or leaving a ship takes the rest of a unit's turn. Ships cannot be attacked until rivals can be.
+- Saves from stage 3 get barbarians, but no huts, because their land is already explored.
+- Research joins the gifts from huts in stage 5.
+
 ## Decided while playing
 
 - Only scouts can enter mountains (Dec 30). Which units may enter a terrain is `onlyFor` in `terrain.json`.
 - Units take turns by themselves: any made this turn first, then oldest to newest. When one is done or put away, the next that can move is picked and
-  the map centres on it. Units told to stay or busy working are skipped. Stage 4 should skip fortified units too.
+  the map centres on it. Units told to stay or busy working are skipped.
 - Land is broken into patches: small woods, lines of hills, and more rivers. The coasts are still Map forge's.
 - Every start has at least 5 grassland or plains, 3 forest and 3 hills in reach of its first city. A few tiles are changed
   before the game begins where that is not so. The numbers are `starts.needs` in `map.json`.
@@ -92,12 +119,12 @@ and back out, with no cut. The city panel already lies over the live map, so thi
 - [x] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
 - [x] Stage 2: moving, zone of control, founding cities, end turn, saves
 - [x] Stage 3: yields, growth, build slots, workers
-- [ ] Stage 4: battles, archers, fortifying, veterans, upgrades, barbarians, huts
+- [x] Stage 4: battles, archers, fortifying, veterans, barbarians, huts, galleys carrying units, gold and repairs
 - [ ] Stage 5: research, links, level 3 unlocks, leaving an era, catch-up
 - [ ] Stage 6: computer rivals and the simulation
 - [ ] Stage 7: special resources, trade, routes, upkeep, corruption, happiness
 - [ ] Stage 8: diplomacy, culture, borders, capture, governments
 - [ ] Stage 9: intervention charges, leader specialties, two puzzles
 - [ ] Stage 10: wonders, victories, Final era
-- [ ] Stage 11: Classical era
+- [ ] Stage 11: Classical era, and unit upgrades, which need an obsolete unit to start from
 - [ ] Stage 12: Medieval era

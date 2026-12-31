@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
 import type { Camera } from 'three';
-import { unitType } from '../rules/content/index.ts';
+import { content, unitType } from '../rules/content/index.ts';
 import { tileCentre } from '../rules/map/hex.ts';
 import type { PlayerView } from '../rules/sight.ts';
-import { unitIcon } from './icons.ts';
+import { colorOf, unitIcon } from './icons.ts';
 import type { Landscape } from './landscape.ts';
 import type { Stack } from './units.ts';
 
@@ -52,7 +52,7 @@ function element(name: string, className: string, text = ''): HTMLElement {
 
 function badge({ units, civ }: Stack, colors: string[]): HTMLElement {
   const out = element('span', 'unit-badge');
-  out.style.setProperty('--civ', colors[civ]);
+  out.style.setProperty('--civ', colorOf(colors, civ));
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   const path = document.createElementNS(SVG, 'path');
@@ -60,6 +60,13 @@ function badge({ units, civ }: Stack, colors: string[]): HTMLElement {
   path.setAttribute('fill-rule', 'evenodd');
   svg.append(path);
   out.append(svg);
+  const [{ hitPoints, veteran }] = units;
+  out.classList.toggle('veteran', veteran > 0);
+  if (hitPoints < content.rules.combat.hitPoints) {
+    const health = element('i', 'health');
+    health.style.setProperty('--health', `${(100 * hitPoints) / content.rules.combat.hitPoints}%`);
+    out.append(health);
+  }
   if (units.length > 1) out.append(element('b', '', String(units.length)));
   return out;
 }

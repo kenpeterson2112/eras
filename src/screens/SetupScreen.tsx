@@ -18,6 +18,11 @@ const named = <K extends string>(rows: Record<K, { name: string }>) =>
 const { map, leaders, setup: options } = content;
 const rivalCounts = leaders.slice(1).map((_, i) => ({ id: String(i + 1), name: String(i + 1) }));
 
+const titled = <K extends string>(ids: Record<K, unknown>) =>
+  (Object.keys(ids) as K[]).map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
+const HUTS_NAMES = titled(content.rules.huts.landPerHut);
+const BARBARIAN_NAMES = titled(content.rules.barbarians.levels);
+
 export function SetupScreen({ setup, onChange, onBack, onPreview, onBegin }: Props) {
   const set = (change: Partial<Setup>) => onChange({ ...setup, ...change });
   const opening = options.openings.find((o) => o.id === setup.opening);
@@ -111,6 +116,8 @@ export function SetupScreen({ setup, onChange, onBack, onPreview, onBegin }: Pro
           <Choice label="Rivals" options={rivalCounts} value={String(setup.rivals)} onChange={(n) => set({ rivals: Number(n) })} />
           <Choice label="Opening" options={options.openings} value={setup.opening} onChange={(id) => set({ opening: id })} />
           <p className="hint">{opening?.about}</p>
+          <Choice label="Discovery huts" options={HUTS_NAMES} value={setup.huts} onChange={(huts) => set({ huts })} />
+          <Choice label="Barbarians" options={BARBARIAN_NAMES} value={setup.barbarians} onChange={(barbarians) => set({ barbarians })} />
         </section>
       </main>
       <nav className="setup-buttons">

@@ -21,16 +21,58 @@
     "highGroundBonus": 1
   },
   "combat": {
-    "source": "Design doc: Hit points and combat; First-age units (decided)",
+    "source": "Design doc: Hit points and combat; First-age units (decided). Damage, the fortify bonus and the length of a shot were agreed with Ken (Dec 31)",
     "hitPoints": 10,
+    "damagePerRound": 2,
+    "fortifyBonus": 0.5,
+    "roundsPerShot": 3,
     "healInOpen": 1,
     "healFortified": 2,
     "healInCity": 3,
     "archerShotMaxShare": 0.5,
     "archerDefenseFortifiedInCity": 2
   },
+  "veterans": {
+    "source": "Design doc: Veterans. One flat level for each era (decided); points agreed with Ken (Dec 31)",
+    "levelsAt": [3],
+    "attackPerLevel": 1,
+    "defensePerLevel": 1,
+    "pointsPerWin": 1,
+    "pointsPerShot": 0.5,
+    "pointsPerCamp": 1
+  },
+  "barbarians": {
+    "source": "Design doc: Barbarians (decided); numbers agreed with Ken (Dec 31). How many of the camps come at once, the space between camps and how far raiders look for a city are assumed",
+    "levels": {
+      "off": null,
+      "normal": { "firstCamps": 10, "campEvery": 8, "landPerCamp": 150, "raidEvery": 8, "raidersPerCamp": 2 },
+      "aggressive": { "firstCamps": 6, "campEvery": 5, "landPerCamp": 90, "raidEvery": 5, "raidersPerCamp": 3 }
+    },
+    "firstShare": 0.5,
+    "fromCities": 5,
+    "apart": 5,
+    "stopWhenClaimed": 0.6,
+    "raidRange": 14,
+    "campGold": 25,
+    "stolenShare": 0.5,
+    "citizensLost": 1
+  },
+  "huts": {
+    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). Research joins the gifts in stage 5, and its 15 is counted as gold until then",
+    "landPerHut": { "none": null, "few": 100, "normal": 60, "many": 35 },
+    "fromStarts": 4,
+    "apart": 3,
+    "gifts": { "gold": 55, "unit": 35, "settlement": 10 },
+    "gold": 25,
+    "units": ["scout", "warriors", "archers", "horsemen"]
+  },
+  "repairs": {
+    "source": "Design doc: Borders and conquest (repairs for gold or on the build list, decided). The share of the building's cost is assumed; the gold is priced like an instant upgrade",
+    "shareOfCost": 0.5,
+    "goldPerShield": 2
+  },
   "upgrades": {
-    "source": "Design doc: Unit upgrades (proposal)",
+    "source": "Design doc: Unit upgrades (proposal). Only from an obsolete unit to a later era's, never within an era (Ken, Dec 31)",
     "queuedShareOfDifference": 0.75,
     "goldPerShield": 2
   },

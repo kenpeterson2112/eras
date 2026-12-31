@@ -54,7 +54,7 @@ vec2 fogAt(vec2 p){vec2 f=texture2D(uFog,(p-uOrigin)/uExtent).rg;return vec2(smo
 float risen(vec2 p){return smoothstep(.3,.7,texture2D(uFog,(p-uOrigin)/uExtent).r);}
 vec3 fogged(vec3 c,vec2 f){vec3 dim=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.5)*vec3(.3,.33,.42);return mix(dim,c,f.y)*f.x;}`;
 
-/** What is on each tile: owner, whether it is in reach, whether it holds a city, and what workers built there. */
+/** What is on each tile: owner, whether it is in reach (1) or can be attacked (2), whether it holds a city, and what workers built there. */
 export const TILES = /* glsl */ `
 uniform sampler2D uTiles;uniform vec2 uTileGrid;
 vec2 hexOf(vec2 p){float r=p.y/1.5,q=p.x/1.7320508-r*.5;vec3 c=vec3(q,-q-r,r),R=floor(c+.5),d=abs(R-c);if(d.x>d.y&&d.x>d.z)R.x=-R.y-R.z;else if(d.y<=d.z)R.z=-R.x-R.y;return R.xz;}
@@ -69,10 +69,11 @@ vec4 marksAt(vec2 h,vec2 at,float edge,out vec3 glow){
  vec4 here=tileAt(h);vec3 c=vec3(0.);float a=0.;glow=vec3(0.);
  vec2 steps[6]=vec2[6](vec2(1,0),vec2(0,1),vec2(-1,1),vec2(-1,0),vec2(0,-1),vec2(1,-1));
  float wide=mix(.055,.11,uFar);
- if(here.g>.5){c=vec3(.5,.95,1.);a=.16;}
+ bool foe=here.g>1.5;vec3 line=foe?vec3(1.,.36,.25):vec3(.6,1.,1.);
+ if(here.g>.5){c=foe?vec3(1.,.25,.15):vec3(.5,.95,1.);a=foe?.32:.16;}
  for(int i=0;i<6;i++){float t=float(i)*1.0471976;float e=.8660254-dot(at,vec2(cos(t),sin(t)));if(e>.3)continue;vec4 next=tileAt(h+steps[i]);
   if(here.r>.5&&next.r!=here.r){vec3 civ=uCivs[int(here.r)-1];float s=max(.92*smoothstep(wide,wide*.6,e),.3*smoothstep(.3,.0,e));if(s>a){a=s;c=civ;}glow+=civ*s*.3;}
-  if(here.g>.5&&next.g<.5){float s=smoothstep(.12,.085,e)*smoothstep(.035,.06,e);if(s>.01){c=mix(c,vec3(.6,1.,1.),s);a=max(a,s*.95);glow+=vec3(.25,.6,.65)*s;}}
+  if(here.g>.5&&(foe?next.g<1.5:next.g<.5)){float s=smoothstep(.12,.085,e)*smoothstep(.035,.06,e);if(s>.01){c=mix(c,line,s);a=max(a,s*.95);glow+=line*line*.5*s;}}
  }
  if(distance(h,uSelected)<.1){float s=smoothstep(.8,.92,edge);c=mix(c,vec3(1.,.66,.12),s);a=max(a,s);glow+=vec3(1.,.55,.08)*s*.45;}
  return vec4(c,a);}`;
@@ -134,12 +135,13 @@ export class TileTextures {
     uFog.value = fogTexture(view, landscape);
   }
 
-  mark(selected: number, reach: Iterable<number>) {
+  mark(selected: number, reach: Iterable<number>, targets: Iterable<number>) {
     if (!this.view) return;
     const texture = this.uniforms.uTiles.value as DataTexture;
     const tiles = texture.image.data as unknown as Uint8Array;
     for (let i = 1; i < tiles.length; i += 4) tiles[i] = 0;
     for (const tile of reach) tiles[tile * 4 + 1] = 1;
+    for (const tile of targets) tiles[tile * 4 + 1] = 2;
     texture.needsUpdate = true;
     if (selected < 0) this.uniforms.uSelected.value.set(-99, -99);
     else {

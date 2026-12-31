@@ -1,11 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { isWorkingLand, tileYield, yieldFor } from '../rules/cities/yields.ts';
-import { improvementType, leaderOf, terrainType, unitType } from '../rules/content/index.ts';
+import { content, improvementType, leaderOf, terrainType, unitType } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
+import { BARBARIANS } from '../rules/state.ts';
 import type { Civ, Unit } from '../rules/state.ts';
 import { stackLimit } from '../rules/units/stacking.ts';
 import { turnsToImprove, workerLevel } from '../rules/units/workers.ts';
-import { unitIcon } from '../world/icons.ts';
+import { colorOf, unitIcon } from '../world/icons.ts';
 import { amounts, count, list, strength } from './words.ts';
 
 interface Props {
@@ -22,6 +23,8 @@ interface Props {
 /** What a unit is busy with, for one that has a job. */
 function busy(view: PlayerView, unit: Unit): string {
   const works = view.works[unit.tile];
+  if (unit.aboard !== undefined) return 'Aboard ship. Tap a tile ashore to land.';
+  if (unit.job === 'fortify') return 'Fortified until moved.';
   if (unit.job === 'stay')
     return isWorkingLand(unit) && works?.improvement
       ? `Working the ${improvementType(works.improvement).name.toLowerCase()} until moved.`
@@ -51,6 +54,8 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
   const owner = view.owners[tile];
   const units = view.units.filter((u) => u.tile === tile);
   const realm = (civ: number) => civs[civ].realm;
+  const colors = civs.map((civ) => leaderOf(civ.leader).color);
+  const { hitPoints } = content.rules.combat;
   const limit = view.civ < 0 ? terrain.stack : stackLimit(view, tile, view.civ);
   const place = view.map.riverEdges[tile] ? `${terrain.name} by a river` : terrain.name;
   return (
@@ -67,6 +72,8 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
           owner >= 0 && `Held by ${realm(owner)}`,
           works?.improvement && improvementType(works.improvement).name,
           works?.road && 'Road',
+          view.huts.includes(tile) && 'Discovery hut: send a unit to open it',
+          view.camps.some((camp) => camp.tile === tile) && 'Barbarian camp: beat its guard and move in to clear it',
           view.fog[tile] === 'explored' && 'out of sight',
         ])}
       </p>
@@ -87,10 +94,15 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
                 aria-pressed={u === unit}
                 disabled={u.civ !== view.civ}
                 onClick={() => onUnit(u)}
-                style={{ '--civ': leaderOf(civs[u.civ].leader).color } as CSSProperties}
+                style={{ '--civ': colorOf(colors, u.civ) } as CSSProperties}
               >
                 <i><svg viewBox="0 0 24 24"><path d={unitIcon(type.kind)} fillRule="evenodd" /></svg></i>
-                {type.name}
+                <span>
+                  {u.civ === BARBARIANS && 'Barbarian '}
+                  {type.name}
+                  {u.veteran > 0 && ' ★'}
+                  {u.hitPoints < hitPoints && <small>{u.hitPoints} of {hitPoints} health</small>}
+                </span>
               </button>
             );
           })}
@@ -100,7 +112,8 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
         <p className="unit-facts">
           {unitType(unit.type).name}:{' '}
           {list([
-            strength(unit.type).toLowerCase(),
+            strength(unit.type, unit.veteran).toLowerCase(),
+            unit.veteran > 0 && 'veterans',
             unitType(unit.type).improvesLand && `level ${workerLevel(unit)}`,
             `${unit.movesLeft} of ${unitType(unit.type).moves} moves left`,
           ])}

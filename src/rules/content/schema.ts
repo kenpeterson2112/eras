@@ -17,6 +17,12 @@ const unlock = z.strictObject({ face, level: z.int().min(1).max(5) });
 /** What a city's citizens can be told to favour. */
 export const FOCUSES = ['balanced', 'food', 'wood', 'ore'] as const;
 
+/** How many huts and barbarians a game has. */
+export const HUTS_LEVELS = ['none', 'few', 'normal', 'many'] as const;
+export const BARBARIANS_LEVELS = ['off', 'normal', 'aggressive'] as const;
+/** What a hut can give. */
+export const GIFTS = ['gold', 'unit', 'settlement'] as const;
+
 /** Terrain the map maker places by name. */
 export const PLACED_TERRAIN = [
   'grassland', 'forest', 'hills', 'mountains', 'desert', 'marsh', 'shallows', 'sea', 'deep-sea', 'lake',
@@ -50,8 +56,8 @@ const unit = z.strictObject({
   era: id,
   kind: unitKind,
   domain: z.enum(['land', 'sea']),
-  attack: whole.nullable(),
-  defense: whole.nullable(),
+  attack: whole,
+  defense: whole,
   moves: positive,
   sight: positive,
   cost,
@@ -100,6 +106,8 @@ const building = z.strictObject({
   /** Added to every tile of these terrains that the city works. */
   tiles: z.strictObject({ on: z.array(id).min(1), adds: some }).optional(),
   needs: z.enum(['coast', 'river', 'forest']).optional(),
+  /** Share added to the defense of units in the city. */
+  defense: share.optional(),
   limit: z.enum(['one-per-civ']).optional(),
   note: text.optional(),
 });
@@ -159,12 +167,65 @@ const rules = z.strictObject({
   combat: z.strictObject({
     source: text,
     hitPoints: positive,
+    /** Hit points lost by the loser of each round. */
+    damagePerRound: positive,
+    /** Share added to the defense of a fortified unit. */
+    fortifyBonus: share,
+    roundsPerShot: positive,
     healInOpen: whole,
     healFortified: whole,
     healInCity: whole,
     archerShotMaxShare: share,
     archerDefenseFortifiedInCity: whole,
   }),
+  veterans: z.strictObject({
+    source: text,
+    /** Points needed for each level in turn. */
+    levelsAt: z.array(positive),
+    attackPerLevel: whole,
+    defensePerLevel: whole,
+    pointsPerWin: z.number().nonnegative(),
+    pointsPerShot: z.number().nonnegative(),
+    pointsPerCamp: z.number().nonnegative(),
+  }),
+  barbarians: z.strictObject({
+    source: text,
+    levels: z.record(
+      z.enum(BARBARIANS_LEVELS),
+      z
+        .strictObject({
+          /** The turn the first camps appear. */
+          firstCamps: positive,
+          campEvery: positive,
+          landPerCamp: positive,
+          raidEvery: positive,
+          raidersPerCamp: positive,
+        })
+        .nullable(),
+    ),
+    /** Share of the most camps that appear at once at the start. */
+    firstShare: share,
+    fromCities: positive,
+    apart: positive,
+    /** No new camps once this share of the land is claimed. */
+    stopWhenClaimed: share,
+    /** How many tiles raiders will walk to reach a city. */
+    raidRange: positive,
+    campGold: whole,
+    stolenShare: share,
+    citizensLost: whole,
+  }),
+  huts: z.strictObject({
+    source: text,
+    landPerHut: z.record(z.enum(HUTS_LEVELS), positive.nullable()),
+    fromStarts: positive,
+    apart: positive,
+    /** How likely each gift is, against the others. */
+    gifts: z.record(z.enum(GIFTS), whole),
+    gold: positive,
+    units: z.array(id).min(1),
+  }),
+  repairs: z.strictObject({ source: text, shareOfCost: share, goldPerShield: positive }),
   upgrades: z.strictObject({ source: text, queuedShareOfDifference: share, goldPerShield: positive }),
   cities: z.strictObject({
     source: text,
@@ -277,6 +338,8 @@ const setup = z.strictObject({
     leader: id,
     rivals: whole,
     opening: id,
+    huts: z.enum(HUTS_LEVELS),
+    barbarians: z.enum(BARBARIANS_LEVELS),
   }),
   openings: z.array(opening).min(1),
 });
@@ -316,5 +379,8 @@ export type Resource = z.infer<typeof resource>;
 export type Leader = z.infer<typeof leader>;
 export type MapSize = (typeof SIZES)[number];
 export type MapShape = (typeof SHAPES)[number];
+export type HutsLevel = (typeof HUTS_LEVELS)[number];
+export type BarbariansLevel = (typeof BARBARIANS_LEVELS)[number];
+export type Gift = (typeof GIFTS)[number];
 export type Opening = z.infer<typeof opening>;
 export type Rules = z.infer<typeof rules>;

@@ -1,5 +1,6 @@
-import { buildingType, content } from '../content/index.ts';
+import { content } from '../content/index.ts';
 import type { City } from '../state.ts';
+import { workingBuildings } from './buildings.ts';
 
 /** Food for the next citizen, before any discount. */
 function fullBox(size: number): number {
@@ -9,7 +10,7 @@ function fullBox(size: number): number {
 }
 
 const most = (city: City, perk: 'growthDiscount' | 'pantryShare') =>
-  Math.max(0, ...city.buildings.map((id) => buildingType(id)[perk] ?? 0));
+  Math.max(0, ...workingBuildings(city).map((building) => building[perk] ?? 0));
 
 /** Food this city has to save for its next citizen. */
 export const foodBox = (city: City) => Math.ceil(fullBox(city.size) * (1 - most(city, 'growthDiscount')));

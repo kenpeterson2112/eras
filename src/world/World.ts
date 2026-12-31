@@ -7,6 +7,7 @@ import type { PlayerView } from '../rules/sight.ts';
 import { CameraRig } from './camera.ts';
 import { buildCities, buildingMaterial } from './cities.ts';
 import { buildGround, groundMaterial, groundShadow, heightTexture, riverGeometry } from './ground.ts';
+import { colorOf } from './icons.ts';
 import { Labels } from './labels.ts';
 import type { TileNote } from './labels.ts';
 import { Landscape } from './landscape.ts';
@@ -68,6 +69,7 @@ export class World {
   private notes: TileNote[] = [];
   private selected = -1;
   private reach: number[] = [];
+  private targets: number[] = [];
   private hour = 16.5;
   private grid = 1;
   private calm: boolean;
@@ -123,7 +125,7 @@ export class World {
     this.view = view;
     const land = this.land!;
     this.tiles.show(view, land, colors);
-    this.tiles.mark(this.selected, this.reach);
+    this.tiles.mark(this.selected, this.reach, this.targets);
 
     this.scene.remove(this.built);
     disposeInstances(this.built);
@@ -149,14 +151,15 @@ export class World {
     if (!view || !land || !unit || path.length < 2 || this.calm) return;
     this.walking = id;
     this.showUnits();
-    this.figures.walk(unit, path, this.colors[unit.civ], view, land);
+    this.figures.walk(unit, path, colorOf(this.colors, unit.civ), view, land);
   }
 
-  /** Outlines one tile, and the tiles a unit there could move to. */
-  select(tile: number, reach: number[] = []) {
+  /** Outlines one tile, and the tiles a unit there could move to or attack. */
+  select(tile: number, reach: number[] = [], targets: number[] = []) {
     this.selected = tile;
     this.reach = reach;
-    this.tiles.mark(tile, reach);
+    this.targets = targets;
+    this.tiles.mark(tile, reach, targets);
   }
 
   /** Writes what tiles give onto the map, while the player looks inside a city. */

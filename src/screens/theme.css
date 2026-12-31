@@ -396,6 +396,19 @@ input[type='text'] {
   height: 21px;
   border-width: 1px;
 }
+.unit-badge.veteran {
+  border-color: var(--gold);
+}
+.unit-badge .health {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: -4px;
+  height: 5px;
+  border: 1px solid #0b1240;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #7be36a var(--health), #5a1420 var(--health));
+}
 .unit-badge svg {
   width: 17px;
   height: 17px;
@@ -616,6 +629,9 @@ input[type='text'] {
 .ore {
   --tint: #c3cbe0;
 }
+.gold {
+  --tint: var(--gold);
+}
 .resources svg {
   position: absolute;
   top: 5px;
@@ -801,6 +817,10 @@ input[type='text'] {
 .unit[aria-pressed='true'] {
   background: #3d63e0;
   box-shadow: 0 0 0 2px var(--crystal);
+}
+.unit small {
+  display: block;
+  font-size: 12px;
 }
 .unit:disabled {
   cursor: default;

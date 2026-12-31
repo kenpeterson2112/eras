@@ -2,7 +2,7 @@ import { landOwners } from './cities/land.ts';
 import { content, unitType } from './content/index.ts';
 import { tileCount, tilesWithin } from './map/hex.ts';
 import type { GameMap } from './map/map.ts';
-import type { City, GameState, Unit } from './state.ts';
+import type { Camp, City, GameState, Unit } from './state.ts';
 
 const HIGH_GROUND = new Set(['hills', 'mountains']);
 
@@ -32,11 +32,15 @@ export interface PlayerView {
   cities: City[];
   units: Unit[];
   works: GameState['works'];
+  huts: number[];
+  /** Camps this civ has come across. */
+  camps: Camp[];
+  gold: number;
 }
 
 /** Another realm's city, without what goes on inside it. */
 const fromOutside = (city: City): City => ({
-  ...city, food: 0, pantry: 0, wood: 0, ore: 0, focus: 'balanced', pins: [], buildings: [], projects: [],
+  ...city, food: 0, pantry: 0, wood: 0, ore: 0, focus: 'balanced', pins: [], buildings: [], damaged: [], projects: [],
 });
 
 export function playerView(state: GameState, civ: number): PlayerView {
@@ -51,6 +55,9 @@ export function playerView(state: GameState, civ: number): PlayerView {
     cities: state.cities.filter((city) => fog[city.tile] !== 'unseen').map((city) => (city.civ === civ ? city : fromOutside(city))),
     units: state.units.filter((unit) => visible[unit.tile]),
     works: Object.fromEntries(Object.entries(state.works).filter(([tile]) => fog[Number(tile)] !== 'unseen')),
+    huts: state.huts.filter((tile) => fog[tile] !== 'unseen'),
+    camps: state.camps.filter((camp) => camp.foundBy.includes(civ)),
+    gold: state.civs[civ].gold,
   };
 }
 
@@ -65,6 +72,9 @@ export function mapPreview(map: GameMap): PlayerView {
     cities: [],
     units: [],
     works: {},
+    huts: [],
+    camps: [],
+    gold: 0,
   };
 }
 
@@ -72,4 +82,7 @@ export function mapPreview(map: GameMap): PlayerView {
 export function lookAround(state: GameState, civ: number) {
   const visible = visibleTiles(state, civ);
   state.civs[civ].explored = state.civs[civ].explored.map((known, tile) => known || visible[tile]);
+  state.camps = state.camps.map((camp) =>
+    visible[camp.tile] && !camp.foundBy.includes(civ) ? { ...camp, foundBy: [...camp.foundBy, civ] } : camp,
+  );
 }

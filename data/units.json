@@ -1,9 +1,9 @@
 {
-  "source": "Design doc: Ancient units (decided); First-age units (decided); Fog of war (sight). A null attack or defense is not set in the doc yet. Costs, and the citizen that settlers take, are proposals.",
+  "source": "Design doc: Ancient units (decided); First-age units (decided); Fog of war (sight). The Scout's attack and defense were agreed with Ken (Dec 31). Costs, and the citizen that settlers take, are proposals.",
   "units": [
     { "id": "settlers", "name": "Settlers", "era": "ancient", "kind": "civilian", "domain": "land", "attack": 0, "defense": 1, "moves": 1, "sight": 1, "cost": { "wood": 10, "ore": 0 }, "citizens": 1, "foundsCities": true },
     { "id": "workers", "name": "Workers", "era": "ancient", "kind": "civilian", "domain": "land", "attack": 0, "defense": 1, "moves": 1, "sight": 1, "cost": { "wood": 8, "ore": 2 }, "improvesLand": true },
-    { "id": "scout", "name": "Scout", "era": "ancient", "kind": "scout", "domain": "land", "attack": null, "defense": null, "moves": 2, "sight": 2, "cost": { "wood": 8, "ore": 0 } },
+    { "id": "scout", "name": "Scout", "era": "ancient", "kind": "scout", "domain": "land", "attack": 0, "defense": 1, "moves": 2, "sight": 2, "cost": { "wood": 8, "ore": 0 } },
     { "id": "warriors", "name": "Warriors", "era": "ancient", "kind": "melee", "domain": "land", "attack": 1, "defense": 1, "moves": 1, "sight": 1, "cost": { "wood": 4, "ore": 6 } },
     { "id": "archers", "name": "Archers", "era": "ancient", "kind": "ranged", "domain": "land", "attack": 2, "defense": 1, "moves": 1, "sight": 1, "cost": { "wood": 12, "ore": 4 }, "range": 2, "note": "Defends at 2 when fortified in a city; see combat in rules.json." },
     { "id": "horsemen", "name": "Horsemen", "era": "ancient", "kind": "mounted", "domain": "land", "attack": 2, "defense": 1, "moves": 2, "sight": 2, "cost": { "wood": 6, "ore": 12 } },

@@ -1,6 +1,8 @@
 import { unitType } from './content/index.ts';
 import type { GameEvent } from './commands.ts';
 import { construct } from './cities/build.ts';
+import { barbariansPlay } from './combat/barbarians.ts';
+import { heal } from './combat/battle.ts';
 import { feed } from './cities/growth.ts';
 import { cityYield, workedTiles } from './cities/yields.ts';
 import { lookAround } from './sight.ts';
@@ -19,15 +21,19 @@ function finishTurn(state: GameState, civ: number): GameEvent[] {
     const change = feed(city, made.food);
     if (change) events.push({ type: 'resized', civ, city: city.id, size: city.size, grew: change > 0 });
   }
+  heal(state, civ);
   lookAround(state, civ);
   return events;
 }
 
-/** Passes play to the next civ, and starts a new turn once every civ has played. Changes `state`. */
+/** Passes play to the next civ, and starts a new turn once every civ, and then the barbarians, have played. Changes `state`. */
 export function endTurn(state: GameState): GameEvent[] {
   const events = finishTurn(state, state.active);
   state.active = (state.active + 1) % state.civs.length;
-  if (state.active === 0) state.turn++;
+  if (state.active === 0) {
+    events.push(...barbariansPlay(state));
+    state.turn++;
+  }
   for (const unit of state.units) if (unit.civ === state.active) unit.movesLeft = unitType(unit.type).moves;
   return [...events, { type: 'turn-began', civ: state.active, turn: state.turn }];
 }

@@ -4,7 +4,7 @@
     { "id": "granary", "name": "Granary", "era": "ancient", "line": "food", "cost": { "wood": 16, "ore": 4 }, "effect": "Food +20%, faster growth", "growthDiscount": 0.25, "pantryShare": 0.25, "more": { "food": 0.2 } },
     { "id": "workshop", "name": "Workshop", "era": "ancient", "line": "production", "cost": { "wood": 14, "ore": 12 }, "effect": "Wood and ore +25%", "more": { "wood": 0.25, "ore": 0.25 } },
     { "id": "scriptorium", "name": "Scriptorium", "era": "ancient", "line": "research", "cost": { "wood": 14, "ore": 8 }, "effect": "More science", "waitsFor": "research" },
-    { "id": "palisade", "name": "Palisade", "era": "ancient", "line": "defense", "cost": { "wood": 22, "ore": 0 }, "effect": "Extra defense for units in the city", "waitsFor": "fighting" },
+    { "id": "palisade", "name": "Palisade", "era": "ancient", "line": "defense", "cost": { "wood": 22, "ore": 0 }, "effect": "Units in the city defend 50% better", "defense": 0.5 },
     { "id": "shrine", "name": "Shrine", "era": "ancient", "line": "amenities", "cost": { "wood": 8, "ore": 12 }, "effect": "A small happiness boost", "waitsFor": "happiness" },
     { "id": "harbour", "name": "Harbour", "era": "ancient", "line": "tile", "cost": { "wood": 22, "ore": 8 }, "effect": "Coast tiles +1 food", "needs": "coast", "tiles": { "on": ["shallows", "lake"], "adds": { "food": 1 } } },
     { "id": "palace", "name": "Palace", "era": "ancient", "line": "specialty", "cost": { "wood": 40, "ore": 40 }, "effect": "An extra wonder slot, some gold and less corruption", "limit": "one-per-civ", "waitsFor": "gold and wonders" }

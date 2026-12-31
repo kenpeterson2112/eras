@@ -21,6 +21,11 @@ export function diceFor(seed: string, purpose: string): Dice {
   return dice((seedNumber(seed) ^ hash(purpose)) >>> 0);
 }
 
+/** Dice for something that happens during a game. Changes `state`, so the next thing rolls differently. */
+export function rollFor(state: { setup: { seed: string }; rolls: number }, purpose: string): Dice {
+  return diceFor(state.setup.seed, `${purpose} ${state.rolls++}`);
+}
+
 export function dice(seed: number): Dice {
   let a = seed;
   return () => {

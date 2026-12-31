@@ -5,6 +5,7 @@ import { isLand } from '../rules/map/map.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { Unit } from '../rules/state.ts';
 import type { Landscape } from './landscape.ts';
+import { colorOf } from './icons.ts';
 import { mix } from './maths.ts';
 import { unitModel } from './models/units.ts';
 
@@ -18,7 +19,8 @@ export interface Stack {
 export function stacksIn(view: PlayerView): Stack[] {
   const byTile = new Map<number, Unit[]>();
   for (const unit of view.units) byTile.set(unit.tile, [...(byTile.get(unit.tile) ?? []), unit]);
-  const strength = (unit: Unit) => unitType(unit.type).attack ?? 0;
+  // A ship comes before whoever is aboard.
+  const strength = (unit: Unit) => (unit.aboard === undefined ? 100 : 0) + unitType(unit.type).attack;
   return [...byTile].map(([tile, units]) => ({
     tile,
     civ: units[0].civ,
@@ -54,7 +56,7 @@ export class UnitFigures {
     const cities = new Set(view.cities.map((city) => city.tile));
     for (const { tile, civ, units } of stacks) {
       if (cities.has(tile)) continue;
-      const figure = this.figure(units[0].type, colors[civ], isLand(view.map, tile));
+      const figure = this.figure(units[0].type, colorOf(colors, civ), isLand(view.map, tile));
       const { x, z } = tileCentre(view.map, tile);
       figure.position.set(x, Math.max(0, land.heightAt(x, z)), z);
       if (!isLand(view.map, tile)) this.afloat.push(figure);

@@ -11,6 +11,8 @@ interface Props extends WorldEvents {
   seed: string;
   selected: number;
   reach: number[];
+  /** Tiles the picked unit can attack. */
+  targets: number[];
   /** What tiles give, written on the map. */
   notes: TileNote[];
   /** The move that led to this view, to show the unit walking. */
@@ -22,7 +24,7 @@ interface Props extends WorldEvents {
 }
 
 /** Puts the 3D world on the page and keeps it in step with the game. */
-export function WorldCanvas({ view, civs, seed, selected, reach, notes, walk, start, worldRef, onPick, onHour }: Props) {
+export function WorldCanvas({ view, civs, seed, selected, reach, targets, notes, walk, start, worldRef, onPick, onHour }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'building' | 'ready' | 'unsupported'>('building');
 
@@ -69,7 +71,7 @@ export function WorldCanvas({ view, civs, seed, selected, reach, notes, walk, st
     if (state === 'ready') worldRef.current?.lookAt(start.tile, start.distance, false);
   }, [worldRef, state, start]);
 
-  useEffect(() => worldRef.current?.select(selected, reach), [worldRef, selected, reach]);
+  useEffect(() => worldRef.current?.select(selected, reach, targets), [worldRef, selected, reach, targets]);
 
   useEffect(() => worldRef.current?.note(notes), [worldRef, notes]);
 

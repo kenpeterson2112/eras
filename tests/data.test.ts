@@ -34,7 +34,7 @@ describe('the data checker', () => {
 
   it('names the line of broken JSON', () => {
     const [problem] = checkFiles(edited('rules', '"hitPoints": 10,', '"hitPoints": 10'));
-    expect(problem).toMatchObject({ file: 'rules', line: lineOf('rules', 'healInOpen') });
+    expect(problem).toMatchObject({ file: 'rules', line: lineOf('rules', 'damagePerRound') });
   });
 
   it('catches a field written twice', () => {

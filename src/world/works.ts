@@ -6,11 +6,11 @@ import { hasRoad } from '../rules/units/movement.ts';
 import { Copies } from './instances.ts';
 import type { Landscape } from './landscape.ts';
 import { place } from './models/kit.ts';
-import { bridge, farmhouse, mineHead } from './models/works.ts';
+import { barbarianCamp, bridge, discoveryHut, farmhouse, mineHead } from './models/works.ts';
 
 const MODELS: Record<string, BufferGeometry> = { farm: farmhouse, mine: mineHead };
 
-/** Farmhouses, mines and bridges. The fields and roads themselves are painted on the ground. */
+/** Farmhouses, mines, bridges, huts and barbarian camps. The fields and roads themselves are painted on the ground. */
 export function buildWorks(view: PlayerView, land: Landscape, material: MeshStandardMaterial): Group {
   const { map, works } = view;
   const copies = new Copies();
@@ -39,5 +39,12 @@ export function buildWorks(view: PlayerView, land: Landscape, material: MeshStan
       copies.add(bridge, place(cx + dx / 2, Math.max(0.02, bank) - 0.02, cz + dz / 2, Math.atan2(dx, dz)));
     }
   }
+  const stand = (model: BufferGeometry, tile: number) => {
+    const { x, z } = tileCentre(map, tile);
+    // Behind whoever stands on the tile.
+    copies.add(model, place(x, land.heightAt(x, z - 0.35) - 0.02, z - 0.35, 0.3, 1.3));
+  };
+  for (const tile of view.huts) stand(discoveryHut, tile);
+  for (const { tile } of view.camps) stand(barbarianCamp, tile);
   return copies.group(material);
 }
