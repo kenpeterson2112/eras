@@ -59,8 +59,10 @@
     "citizensLost": 1
   },
   "huts": {
-    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). Research joins the gifts in stage 5, and its 15 is counted as gold until then",
+    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). How many are within a walk of each start, and how long that walk is, are assumed. Research joins the gifts in stage 5, and its 15 is counted as gold until then",
     "landPerHut": { "none": null, "few": 100, "normal": 60, "many": 35 },
+    "nearStarts": { "none": 0, "few": 1, "normal": 2, "many": 3 },
+    "walk": 9,
     "fromStarts": 4,
     "apart": 3,
     "gifts": { "gold": 55, "unit": 35, "settlement": 10 },

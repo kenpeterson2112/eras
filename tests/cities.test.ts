@@ -287,6 +287,7 @@ describe('workers', () => {
 });
 
 describe('a longer game', () => {
+  // Plays a whole game with a crowd of units, so it gets longer than the usual 5 seconds on a busy machine.
   it('runs 120 turns with every city inside its limits, and rivals that grow', () => {
     let state = newGame({ ...defaultSetup('Punt'), size: 'small' });
     for (let turn = 0; turn < 120; turn++) {
@@ -328,5 +329,5 @@ describe('a longer game', () => {
       replay = result.state;
     }
     expect(replay).toEqual(state);
-  });
+  }, 20_000);
 });

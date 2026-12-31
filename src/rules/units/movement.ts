@@ -19,6 +19,20 @@ export function canStandOn(map: GameMap, type: UnitType, tile: number): boolean 
   return !isLand(map, tile) && (!type.coastOnly || neighbours(map, tile).some((n) => isLand(map, n)));
 }
 
+/** How many tiles each tile is from the nearest of some others, going only where this kind of unit can. */
+export function stepsFrom(map: GameMap, type: UnitType, tiles: number[]): number[] {
+  const steps = new Array<number>(map.terrain.length).fill(Infinity);
+  const open = [...tiles];
+  for (const tile of open) steps[tile] = 0;
+  for (const tile of open)
+    for (const next of neighbours(map, tile))
+      if (steps[next] === Infinity && canStandOn(map, type, next)) {
+        steps[next] = steps[tile] + 1;
+        open.push(next);
+      }
+  return steps;
+}
+
 /** Whether a road runs through a tile. Every city has roads to its gates. */
 export const hasRoad = (board: Pick<Board, 'cities' | 'works'>, tile: number) => !!board.works[tile]?.road || !!cityAt(board, tile);
 

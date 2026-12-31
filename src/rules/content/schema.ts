@@ -219,6 +219,8 @@ const rules = z.strictObject({
   huts: z.strictObject({
     source: text,
     landPerHut: z.record(z.enum(HUTS_LEVELS), positive.nullable()),
+    nearStarts: z.record(z.enum(HUTS_LEVELS), whole),
+    walk: positive,
     fromStarts: positive,
     apart: positive,
     /** How likely each gift is, against the others. */

@@ -4,13 +4,13 @@ import { foodBox } from '../src/rules/cities/growth.ts';
 import { attack, defenseOf, targetsOf, winChance } from '../src/rules/combat/battle.ts';
 import { applyCommand } from '../src/rules/commands.ts';
 import type { Command, GameEvent } from '../src/rules/commands.ts';
-import { content } from '../src/rules/content/index.ts';
+import { content, unitType } from '../src/rules/content/index.ts';
 import { distance } from '../src/rules/map/hex.ts';
 import { defaultSetup, makeWorld, newGame } from '../src/rules/new-game.ts';
 import { playerView } from '../src/rules/sight.ts';
 import { BARBARIANS } from '../src/rules/state.ts';
 import type { GameState, Unit } from '../src/rules/state.ts';
-import { reachable } from '../src/rules/units/movement.ts';
+import { reachable, stepsFrom } from '../src/rules/units/movement.ts';
 import { nextWaiting } from '../src/rules/units/waiting.ts';
 import { playRivals } from '../src/players/rivals.ts';
 import { openRecord } from '../src/saves/format.ts';
@@ -265,6 +265,19 @@ describe('barbarians', () => {
   });
 });
 
+it('share camps out, so nobody has two in raiding range before a civ with room has one', () => {
+  // Two long islands, with one civ's city on each, and room for two camps in all.
+  const [land, sea] = ['g'.repeat(30), 'd'.repeat(30)];
+  const map = drawn(land, land, land, land, land, sea, sea, land, land, land, land, land);
+  for (let rolls = 0; rolls < 20; rolls++) {
+    const start = gameOn(map, [unit('warriors', 65), unit('warriors', 275, 1)], [city(65), city(275, 1)]);
+    const first = round({ ...start, rolls, turn: 10 }).state;
+    expect(first.camps).toHaveLength(1);
+    const both = round({ ...first, turn: 18 }).state;
+    expect(both.camps.map(({ tile }) => tile < 150).sort()).toEqual([false, true]);
+  }
+});
+
 describe('repairs', () => {
   const broken = () => ({ ...city(at(2, 4)), buildings: ['workshop'], damaged: ['workshop'], wood: 30, ore: 30 });
 
@@ -302,6 +315,19 @@ describe('discovery huts', () => {
       for (const start of makeWorld(setup).starts) expect(distance(map, start, hut)).toBeGreaterThanOrEqual(4);
       for (const other of huts) if (other !== hut) expect(distance(map, other, hut)).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('are within a walk of every start with room for them', () => {
+    const { nearStarts, walk } = content.rules.huts;
+    for (const seed of ['s2', 's6', 's10', 's22'])
+      for (const huts of ['few', 'normal', 'many'] as const) {
+        const setup = { ...defaultSetup(seed), huts };
+        const state = newGame(setup);
+        for (const start of makeWorld(setup).starts) {
+          const steps = stepsFrom(state.map, unitType('settlers'), [start]);
+          expect(state.huts.filter((hut) => steps[hut] <= walk).length).toBeGreaterThanOrEqual(nearStarts[huts]);
+        }
+      }
   });
 
   it('give gold, a unit or a settlement to the first to arrive, and are gone', () => {

@@ -79,7 +79,9 @@ Assumed:
 - A repair costs half of what the building did, or 2 gold for each point of that to have it at once.
 - A winner moves into the emptied tile, except siege units and any unit that would leave a city to do it.
 - Fortifying takes the rest of the turn. Units heal every turn, whatever they did.
+- Every start has 2 huts within 9 steps on foot, where its island has room (1 on few, 3 on many).
 - Half of all camps come at once on the first day, out of everyone's sight, and at least 5 tiles from each other.
+  Each new camp goes in raiding range of the civ that has the fewest, where there is room.
   Raiders only set out for a city within 14 tiles on foot, and leave a unit in the open alone if their odds are below 40%.
 - A hut only gives a settlement where the realm could have founded a city itself, and once it has a capital. Otherwise it gives a unit.
 - Boarding or leaving a ship takes the rest of a unit's turn. Ships cannot be attacked until rivals can be.
