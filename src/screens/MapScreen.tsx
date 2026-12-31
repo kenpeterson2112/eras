@@ -20,6 +20,7 @@ import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
 import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
 import type { World } from '../world/World.ts';
+import { BattleCards } from './BattleCards.tsx';
 import { CityPanel } from './CityPanel.tsx';
 import { CityStores } from './CityStores.tsx';
 import { Discovery } from './Discovery.tsx';
@@ -33,7 +34,8 @@ import { useAutoEndTurn } from './useAutoEndTurn.ts';
 import { PLAYER } from './useGame.ts';
 import type { Playing } from './useGame.ts';
 import { ViewControls } from './ViewControls.tsx';
-import { count, describe, discoveries, percent } from './words.ts';
+import { battleReports, count, describe, discoveries, finished, percent } from './words.ts';
+import type { BattleReport } from './words.ts';
 import { WorldCanvas } from './WorldCanvas.tsx';
 
 interface Props {
@@ -43,7 +45,7 @@ interface Props {
   playing?: Playing;
   /** The last save failed. */
   unsaved: boolean;
-  send: (command: Command) => void;
+  send: (command: Command) => Playing | undefined;
   onBack: () => void;
   onAnother: () => void;
   onBegin: () => void;
@@ -88,8 +90,12 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   /** How many windows of news the player has closed since the last command. */
   const [read, setRead] = useState<{ playing?: Playing; windows: number }>({ windows: 0 });
   const [studying, setStudying] = useState(false);
+  /** Cities still to show since the turn passed, because they finished something other than a unit. */
+  const [tour, setTour] = useState<{ game?: string; stops: [city: number, finished: string[]][] }>({ stops: [] });
   /** The game whose fights the player has already watched. */
   const [watched, setWatched] = useState<Playing>();
+  /** How the fights of this turn and the last went. */
+  const [battles, setBattles] = useState<{ game?: string; turn: number; reports: (BattleReport & { id: string })[] }>({ turn: 0, reports: [] });
   const game = playing?.game;
 
   const view = useMemo(() => (game ? playerView(game, PLAYER) : mapPreview(map)), [game, map]);
@@ -102,16 +108,34 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const myCities = view.cities.filter((city) => city.civ === view.civ);
   const idle = myCities.filter((city) => !city.projects.length);
 
-  // A pick belongs to one game. A game opens with its first waiting unit picked.
+  const { fights, walks } = useMemo(() => (playing?.events.length ? toPlay(playing.events, view) : NOTHING), [playing, view]);
+  /** Fights are being acted out. How they end is kept quiet until then. */
+  const fighting = fights.length > 0 && watched !== playing;
+  const found = playing ? discoveries(playing.events, view) : [];
+  const ours = playing ? playing.events.filter((event) => 'civ' in event && event.civ === view.civ) : [];
+  const learned = ours.filter((event): event is Learned => event.type === 'discovered');
+  const begunEra = ours.find((event) => event.type === 'era-began');
+  // One window at a time. What was learned comes last, as it can lead on to the research screen.
+  const news = [found.length > 0 && 'hut', begunEra && 'era', learned.length > 0 && 'tech'].filter((window) => !!window);
+  const closed = read.playing === playing ? read.windows : 0;
+  const reading = fighting ? undefined : news[closed];
+  const closeNews = () => setRead({ playing, windows: closed + 1 });
+
+  const stops = tour.game === playing?.id ? tour.stops.filter(([id]) => myCities.some((c) => c.id === id)) : [];
+  const stop = myCities.find((c) => c.id === stops[0]?.[0]);
+  // A pick belongs to one game. Each turn opens on a city that finished something, or else on the first waiting unit.
   const pick: Pick =
     picked?.map === map && picked.playing === !!game
       ? picked
+      : stop && !fighting && !reading
+      ? { map, playing: true, tile: stop.tile, inside: true }
       : { map, playing: !!game, tile: waiting[0]?.tile ?? -1, unit: waiting[0]?.id };
   const unit = mine.find((u) => u.id === pick.unit);
   const tile = unit?.tile ?? pick.tile;
   const city = pick.inside ? myCities.find((c) => c.tile === tile) : undefined;
   /** The tiles each of the player's cities works, by city id. */
   const shares = useMemo(() => workedTiles(view, view.civ, view.owners), [view]);
+  const done = city && stops.find(([id]) => id === city.id)?.[1];
   const worked = (city && shares.get(city.id)) ?? NONE;
   const workerOf = (at: number) => myCities.find((c) => shares.get(c.id)?.includes(at));
   const notes = useMemo(
@@ -171,18 +195,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     order({ type: 'go-to', unit: unit.id, to: at }, at);
   };
 
-  const { fights, walks } = useMemo(() => (playing?.events.length ? toPlay(playing.events, view) : NOTHING), [playing, view]);
-  /** Fights are being acted out. How they end is kept quiet until then. */
-  const fighting = fights.length > 0 && watched !== playing;
-  const found = playing ? discoveries(playing.events, view) : [];
-  const ours = playing ? playing.events.filter((event) => 'civ' in event && event.civ === view.civ) : [];
-  const learned = ours.filter((event): event is Learned => event.type === 'discovered');
-  const begunEra = ours.find((event) => event.type === 'era-began');
-  // One window at a time. What was learned comes last, as it can lead on to the research screen.
-  const news = [found.length > 0 && 'hut', begunEra && 'era', learned.length > 0 && 'tech'].filter((window) => !!window);
-  const closed = read.playing === playing ? read.windows : 0;
-  const reading = fighting ? undefined : news[closed];
-  const closeNews = () => setRead({ playing, windows: closed + 1 });
+  /** The fights have been seen, so how they went can be told. */
+  const onFought = () => {
+    if (!playing || watched === playing) return;
+    setWatched(playing);
+    const recent = battles.game === playing.id && playing.game.turn - battles.turn <= 1 ? battles.reports : [];
+    setBattles({ game: playing.id, turn: playing.game.turn, reports: [...recent, ...battleReports(playing.events, PLAYER).map((report, i) => ({ ...report, id: `${playing.id} ${playing.game.history.length} ${i}` }))] });
+  };
+
   const openTree = () => {
     closeNews();
     setStudying(true);
@@ -202,9 +222,18 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   }, [spent, picked, game]);
 
   const endTurn = () => {
-    // Nothing picked means the first unit that can move.
+    // Nothing picked means the first city to show, or the first unit that can move.
     setPicked(undefined);
-    send({ type: 'end-turn' });
+    const passed = send({ type: 'end-turn' });
+    if (passed) setTour({ game: passed.id, stops: [...finished(passed.events, playerView(passed.game, PLAYER))] });
+  };
+  /** Leaves a city for the next one with something to show, or for the units. */
+  const leaveCity = (left: City) => {
+    const rest = stops.filter(([id]) => id !== left.id);
+    setTour({ ...tour, stops: rest });
+    const next = myCities.find((c) => c.id === rest[0]?.[0]);
+    if (next) enter(next);
+    else goNext();
   };
   const [autoEnd, setAutoEnd] = useAutoEndTurn(
     { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && tile < 0 && !idle.length && !undecided && !reading && !studying && !fighting },
@@ -216,7 +245,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   useEffect(() => {
     if (fighting || begun.current === game?.turn) return;
     begun.current = game?.turn;
-    if (waiting[0]) world.current?.lookAt(waiting[0].tile);
+    if (waiting[0] && !stop) world.current?.lookAt(waiting[0].tile);
   }, [game?.turn, fighting]);
 
   // Where the camera starts when a game opens or a preview changes: on the first unit to move, or at home.
@@ -271,7 +300,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         worldRef={world}
         onPick={onPick}
         onHold={onHold}
-        onFought={() => setWatched(playing)}
+        onFought={onFought}
         onHour={setHour}
       />
       <header className="window top-bar">
@@ -299,6 +328,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             {message}
           </p>
         ))}
+        {battles.game === playing?.id && <BattleCards reports={battles.reports} />}
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
       {reading === 'hut' && <Discovery key={`hut ${game?.history.length}`} found={found} onClose={closeNews} />}
@@ -309,7 +339,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
       {studying && <ResearchScreen view={view} science={science} send={send} onClose={() => setStudying(false)} />}
       {city && <CityStores view={view} city={city} worked={worked} send={send} />}
       <footer className="dock" ref={dock}>
-        {city && (notes.some((note) => note.by) || !myCities.some((c) => c.pins.length)) && (
+        {city && done && <p className="city-hint done">{done.join(', ')}</p>}
+        {city && !done && (notes.some((note) => note.by) || !myCities.some((c) => c.pins.length)) && (
           <p className="city-hint">
             {notes.some((note) => note.by) ? `Tap a tile with another city's name to work it from ${city.name}` : 'Tap a tile to put a citizen to work there'}
           </p>
@@ -321,7 +352,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             city={city}
             worked={worked}
             send={send}
-            onClose={() => goNext()}
+            onClose={() => leaveCity(city)}
             onNext={myCities.length > 1 ? () => enter(myCities[(myCities.indexOf(city) + 1) % myCities.length]) : undefined}
           />
         )}

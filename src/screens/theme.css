@@ -851,6 +851,16 @@ input[type='text'] {
   text-shadow: 0 1px 4px #000;
   pointer-events: none;
 }
+.city-hint.done {
+  flex: 0 1 auto;
+  margin: 0 auto;
+  padding: 7px 16px;
+  border: 1px solid var(--gold);
+  border-radius: 99px;
+  background: rgb(5 10 50 / 0.82);
+  font-size: 16px;
+  font-weight: 800;
+}
 .close {
   flex: none;
   width: 44px;
@@ -1537,6 +1547,51 @@ input[type='text'] {
 }
 .toast.stays {
   animation: none;
+}
+.battle-card {
+  display: grid;
+  grid-template-columns: 1fr 16px;
+  gap: 4px 10px;
+  align-items: center;
+  width: min(100%, 300px);
+  border-left: 5px solid var(--crystal);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  /* Long enough to read after the next unit has taken over. */
+  animation-duration: 12s;
+}
+.battle-card.bad {
+  border-left-color: #ff8a77;
+}
+.battle-card > svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.battle-card > small,
+.battle-side {
+  grid-column: 1 / -1;
+}
+.battle-side {
+  display: grid;
+  grid-template-columns: 1fr auto 44px;
+  gap: 0 8px;
+  align-items: center;
+}
+.battle-side i {
+  height: 8px;
+  border-radius: 4px;
+  /* What is left, what the fight took, and what was gone before. */
+  background: linear-gradient(90deg, #6fe08a var(--after), #e2574c 0 var(--before), #2a3166 0);
+}
+.battle-side small {
+  color: var(--mute);
 }
 @keyframes toast {
   0%,

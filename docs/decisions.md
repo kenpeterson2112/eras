@@ -135,11 +135,18 @@ Assumed:
   unit to order always waits for the button. Assumed: it also waits while a city has nothing to build or a panel is open, and the
   browser remembers the choice.
 - What a discovery hut gives is shown in a window of its own (Ken, Dec 31).
+- When a turn passes, only tech discoveries are told, and the game goes to the screen of each city that finished something other than
+  a unit, one after another, before the units (Ken, Dec 31). Assumed: repairs count as finished, a new era still gets its window, and
+  a raid on a city is still told. Ken agreed to keep bad news. Answers to the player's own orders stay.
+- Farms, mines and roads are drawn to be seen at a glance (Ken, Dec 31): red roofs, sheaves and fences, a tall hoist over each mine
+  and ore on the ground, and pale roads with dark edges.
 - Two cities that reach the same tile can swap it at any time, for free (Ken, Dec 31). The map names the city that works it, and one
   tap gives it to the other.
 - Fights are acted out on the map with the camera a little closer (Ken, Dec 31). Each blow shown is a round the rules rolled. The result
   is told once the fight has been seen. Assumed: only the player's own fights are shown, a tap skips them, and a device set to reduce
   motion shows none.
+- After each of the player's fights a small card shows both sides' health and who won (Ken, Dec 31). A tap closes it. Assumed: it closes
+  by itself after 12 seconds, two show at once, and nothing waits for them.
 - Auto explore for scouts (Ken, Dec 31): a scout goes to the nearest place that shows something unseen, turn after turn. Assumed: it opens
   huts on its way, stops for orders when raiders are within 2 tiles, and stops when it has seen all it can walk to.
 - Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
