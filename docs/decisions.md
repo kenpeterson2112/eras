@@ -100,6 +100,8 @@ Assumed:
   unit to order always waits for the button. Assumed: it also waits while a city has nothing to build or a panel is open, and the
   browser remembers the choice.
 - What a discovery hut gives is shown in a window of its own (Ken, Dec 31).
+- Auto explore for scouts (Ken, Dec 31): a scout goes to the nearest place that shows something unseen, turn after turn. Assumed: it opens
+  huts on its way, stops for orders when raiders are within 2 tiles, and stops when it has seen all it can walk to.
 - Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
   unit sleeps on, and defends better. Dug-in camp guards wake nobody.
 - Units keep their costs until upkeep arrives in stage 7 (Ken, Dec 31).

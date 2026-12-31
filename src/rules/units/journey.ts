@@ -3,10 +3,10 @@ import type { GameEvent } from '../commands.ts';
 import { content, unitType } from '../content/index.ts';
 import { distance, neighbours } from '../map/hex.ts';
 import { isLand } from '../map/map.ts';
-import { playerView } from '../sight.ts';
+import { inSight, playerView, sightFrom } from '../sight.ts';
 import type { PlayerView } from '../sight.ts';
 import type { GameState, Unit } from '../state.ts';
-import { canStandOn, pathTo, reachable, shipWithRoom, stepCost } from './movement.ts';
+import { canStandOn, hasRoom, pathTo, reachable, shipWithRoom, stepCost } from './movement.ts';
 import { walk } from './walk.ts';
 
 /** What a trip is planned from: only what its player knows. */
@@ -21,8 +21,8 @@ function costOf(board: Known, unit: Unit, from: number, to: number): number {
   return Math.min(type.moves, stepCost(board, type, from, to));
 }
 
-/** The moves it takes to get to a goal, from every tile that has a way there. */
-function movesToGo(board: Known, unit: Unit, goal: number): Map<number, number> {
+/** The moves it takes to get to the nearest of some goals, from every tile that has a way there. */
+function movesToGo(board: Known, unit: Unit, goals: number[]): Map<number, number> {
   const { map, fog } = board;
   const type = unitType(unit.type);
   const blocked = new Set([...board.units, ...board.cities].filter(({ civ }) => civ !== unit.civ).map(({ tile }) => tile));
@@ -31,12 +31,12 @@ function movesToGo(board: Known, unit: Unit, goal: number): Map<number, number> 
     !blocked.has(tile) &&
     (!known(tile) ||
       canStandOn(map, type, tile) ||
-      (tile === goal && type.domain === 'land' && !isLand(map, tile) && !!shipWithRoom(board, unit.civ, tile)));
+      (goals.includes(tile) && type.domain === 'land' && !isLand(map, tile) && !!shipWithRoom(board, unit.civ, tile)));
   const best = new Map<number, number>();
-  if (fog[goal] === undefined || !open(goal)) return best;
-  best.set(goal, 0);
+  const ends = goals.filter((goal) => fog[goal] !== undefined && open(goal));
+  for (const goal of ends) best.set(goal, 0);
   // Tiles wait in rows by whole moves, so the nearest are always looked at first.
-  const rows: number[][] = [[goal]];
+  const rows: number[][] = [ends];
   for (let row = 0; row < rows.length; row++)
     for (const to of rows[row] ?? []) {
       const gone = best.get(to)!;
@@ -54,7 +54,7 @@ function movesToGo(board: Known, unit: Unit, goal: number): Map<number, number> 
 
 /** The tiles between a unit and a goal any number of turns away, ending there, or null if no way is known. */
 export function routeTo(board: Known, unit: Unit, goal: number): number[] | null {
-  const toGo = movesToGo(board, unit, goal);
+  const toGo = movesToGo(board, unit, [goal]);
   if (goal === unit.tile || !toGo.has(unit.tile)) return null;
   const route: number[] = [];
   for (let at = unit.tile; at !== goal; route.push(at)) {
@@ -80,6 +80,17 @@ export function turnsAlong(board: Known, unit: Unit, route: number[]): number {
   return turns;
 }
 
+/** Where a unit gets closest to a goal this turn, or its own tile if it gets no closer. The better of two equal stops wins. */
+function nearestStop(view: PlayerView, unit: Unit, toGo: Map<number, number>, worth: (tile: number, left: number) => number): number {
+  const far = (tile: number) => toGo.get(tile) ?? Infinity;
+  let [to, most] = [unit.tile, 0];
+  for (const [tile, left] of reachable(view, unit)) {
+    if (far(tile) > far(to) || (far(tile) === far(to) && (to === unit.tile || worth(tile, left) <= most))) continue;
+    [to, most] = [tile, worth(tile, left)];
+  }
+  return to;
+}
+
 /** Takes a unit as far towards its goal as it can get this turn. Changes `state`. */
 export function travel(state: GameState, unit: Unit): GameEvent[] {
   const { civ } = unit;
@@ -90,11 +101,8 @@ export function travel(state: GameState, unit: Unit): GameEvent[] {
   while (unit.tile !== goal) {
     // What the last stretch brought into sight may change the way.
     const view = playerView(state, civ);
-    const toGo = movesToGo(view, unit, goal);
-    const far = (tile: number) => toGo.get(tile) ?? Infinity;
-    let [to, most] = [unit.tile, 0];
-    for (const [tile, left] of reachable(view, unit))
-      if (far(tile) < far(to) || (to !== unit.tile && far(tile) === far(to) && left > most)) [to, most] = [tile, left];
+    const toGo = movesToGo(view, unit, [goal]);
+    const to = nearestStop(view, unit, toGo, (_, left) => left);
     if (to === unit.tile) break;
     const stretch = walk(state, unit, pathTo(view, unit, to)!);
     found.push(...stretch.found);
@@ -118,6 +126,57 @@ const enemiesNear = ({ map, units }: Known, unit: Unit): boolean =>
       distance(map, other.tile, unit.tile) <= content.rules.movement.enemiesNear,
   );
 
+/** What is worth a look, and how much there is of it: huts, and places that would bring unseen land or water into sight. */
+function sights(view: PlayerView, unit: Unit): Map<number, number> {
+  const { map, fog } = view;
+  const type = unitType(unit.type);
+  const huts = new Set(view.huts);
+  const found = new Map<number, number>();
+  fog.forEach((known, tile) => {
+    if (known === 'unseen' || tile === unit.tile || !canStandOn(map, type, tile)) return;
+    const unseen = inSight(map, tile, sightFrom(map, unit.type, tile)).filter((at) => fog[at] === 'unseen').length;
+    if ((unseen || huts.has(tile)) && hasRoom(view, unit, tile)) found.set(tile, huts.has(tile) ? Infinity : unseen);
+  });
+  return found;
+}
+
+/** Whether a unit knows of a way to anything it has not seen yet. */
+export const canExplore = (view: PlayerView, unit: Unit): boolean =>
+  movesToGo(view, unit, [...sights(view, unit).keys()]).has(unit.tile);
+
+/** Sends a unit to the nearest things it has not seen, until its moves run out, enemies turn up or nothing is left. Changes `state`. */
+export function explore(state: GameState, unit: Unit): GameEvent[] {
+  const { civ } = unit;
+  const path = [unit.tile];
+  const found: GameEvent[] = [];
+  const ends: GameEvent[] = [];
+  let view = playerView(state, civ);
+  // A player may send it on past enemies it already knows about.
+  const warned = enemiesNear(view, unit);
+  for (;;) {
+    const worth = sights(view, unit);
+    const toGo = movesToGo(view, unit, [...worth.keys()]);
+    if (!toGo.has(unit.tile)) {
+      delete unit.job;
+      ends.push({ type: 'explored', civ, unit: unit.id });
+      break;
+    }
+    const to = nearestStop(view, unit, toGo, (tile) => worth.get(tile) ?? 0);
+    if (to === unit.tile) break;
+    const stretch = walk(state, unit, pathTo(view, unit, to)!);
+    found.push(...stretch.found);
+    if (stretch.path.length < 2) break;
+    path.push(...stretch.path.slice(1));
+    view = playerView(state, civ);
+    if (!warned && enemiesNear(view, unit)) {
+      delete unit.job;
+      ends.push({ type: 'halted', civ, unit: unit.id, reason: 'danger' });
+      break;
+    }
+  }
+  return [...(path.length > 1 ? [{ type: 'moved', unit: unit.id, path, stopped: false } as const] : []), ...found, ...ends];
+}
+
 /** Wakes a civ's sentries that have enemies near, as its turn begins. Changes `state`. */
 export function wakeSentries(state: GameState, civ: number): GameEvent[] {
   const sentries = state.units.filter((unit) => unit.civ === civ && unit.job === 'sentry');
@@ -131,15 +190,16 @@ export function wakeSentries(state: GameState, civ: number): GameEvent[] {
     });
 }
 
-/** Moves every unit of a civ that is on its way somewhere, as its turn begins. Changes `state`. */
+/** Moves every unit of a civ that is on its way somewhere or exploring, as its turn begins. Changes `state`. */
 export function travelOn(state: GameState, civ: number): GameEvent[] {
   return state.units
-    .filter((unit) => unit.civ === civ && unit.goal !== undefined)
+    .filter((unit) => unit.civ === civ && (unit.goal !== undefined || unit.job === 'explore'))
     .flatMap((unit): GameEvent[] => {
       // Nothing can attack a ship yet.
       const wary = unitType(unit.type).domain === 'land' && enemiesNear(playerView(state, civ), unit);
-      if (!wary) return travel(state, unit);
+      if (!wary) return unit.job === 'explore' ? explore(state, unit) : travel(state, unit);
       delete unit.goal;
+      delete unit.job;
       return [{ type: 'halted', civ, unit: unit.id, reason: 'danger' }];
     });
 }

@@ -84,7 +84,7 @@ export interface Unit {
   veteran: number;
   /** Made as this turn began, so it takes its orders first. */
   fresh?: boolean;
-  /** Something that goes on turn after turn: an improvement being built, 'fortify', 'stay', or 'sentry'. */
+  /** Something that goes on turn after turn: an improvement being built, 'fortify', 'stay', 'sentry' or 'explore'. */
   job?: string;
   /** Where it is heading, over as many turns as that takes. */
   goal?: number;

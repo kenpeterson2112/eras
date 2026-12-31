@@ -305,6 +305,11 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 Fortify
               </button>
             )}
+            {unit && unitType(unit.type).kind === 'scout' && !unit.job && unit.goal === undefined && unit.movesLeft > 0 && (
+              <button type="button" className="button" onClick={() => order({ type: 'explore', unit: unit.id }, tile)}>
+                Explore
+              </button>
+            )}
             {unit && !unit.job && !founder && !fighter && (
               <button type="button" className="button" onClick={() => order({ type: 'stay', unit: unit.id }, tile)}>
                 {farmhand ? `Work the ${improvementType(farmhand).name.toLowerCase()}` : 'Stay here'}
@@ -330,6 +335,11 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
               <button type="button" className="button" onClick={() => order({ type: 'go-to', unit: mover.id, to: tile }, tile)}>
                 {away ? 'Send' : 'Move'} {unitType(mover.type).name} here
                 {away > 0 && <small>{count(away, 'turn')}</small>}
+              </button>
+            )}
+            {unit?.job === 'explore' && (
+              <button type="button" className="button" onClick={() => send({ type: 'halt', unit: unit.id })}>
+                Stop exploring
               </button>
             )}
             {unit?.goal !== undefined && (

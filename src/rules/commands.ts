@@ -9,7 +9,7 @@ import { addCity } from './create.ts';
 import { lookAround, playerView } from './sight.ts';
 import type { City, GameState, Item, Unit } from './state.ts';
 import { endTurn } from './turn.ts';
-import { routeTo, travel, turnsAlong } from './units/journey.ts';
+import { canExplore, explore, routeTo, travel, turnsAlong } from './units/journey.ts';
 import { pathTo } from './units/movement.ts';
 import { canFight } from './units/veterans.ts';
 import { walk } from './units/walk.ts';
@@ -20,7 +20,9 @@ export type Command =
   | { type: 'move'; unit: number; to: number }
   /** Sends a unit somewhere that may take many turns. It goes on by itself as each turn begins. */
   | { type: 'go-to'; unit: number; to: number }
-  /** Ends a trip where the unit is now. */
+  /** Sends a scout to look for what nobody has seen, turn after turn, until there is nothing left or enemies are near. */
+  | { type: 'explore'; unit: number }
+  /** Ends a trip, or a scout's exploring, where the unit is now. */
   | { type: 'halt'; unit: number }
   | { type: 'found-city'; unit: number }
   /** Starts a worker on a farm, a mine or a road where it stands. */
@@ -56,6 +58,8 @@ export type GameEvent =
   | { type: 'halted'; civ: number; unit: number; reason: 'danger' | 'blocked' }
   /** A sentry has seen enemies near, and asks for orders. */
   | { type: 'woken'; civ: number; unit: number }
+  /** A scout has seen everything it knows a way to. */
+  | { type: 'explored'; civ: number; unit: number }
   | { type: 'city-founded'; city: City }
   | { type: 'built'; civ: number; city: number; item: Item }
   | { type: 'resized'; civ: number; city: number; size: number; grew: boolean }
@@ -100,7 +104,10 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
   if (!unit) return 'That unit is not yours to command.';
   // Any new order ends a trip.
   delete unit.goal;
-  if (command.type === 'halt') return [];
+  if (command.type === 'halt') {
+    if (unit.job === 'explore') delete unit.job;
+    return [];
+  }
 
   if (command.type === 'found-city') {
     const reason = whyNotFound(state, unit);
@@ -137,6 +144,13 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
     const events = attack(state, unit, command.tile);
     lookAround(state, civ);
     return events;
+  }
+
+  if (command.type === 'explore') {
+    if (unitType(unit.type).kind !== 'scout') return 'Only scouts can explore by themselves.';
+    if (!canExplore(playerView(state, civ), unit)) return 'There is nothing left to explore that a scout can walk to.';
+    unit.job = 'explore';
+    return explore(state, unit);
   }
 
   if (command.type === 'go-to') {

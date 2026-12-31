@@ -101,7 +101,7 @@ function explore(board: Board, unit: Unit): Map<number, Leg> {
 }
 
 /** Passing through a full stack is fine; stopping there is not. */
-function hasRoom(board: Board, unit: Unit, tile: number): boolean {
+export function hasRoom(board: Board, unit: Unit, tile: number): boolean {
   // Whoever is aboard a ship takes no room on the water, and the step onto it has already found them a place.
   if (unitType(unit.type).domain === 'land' && !isLand(board.map, tile)) return true;
   const friends = board.units.filter((u) => u.tile === tile && u.civ === unit.civ && u.id !== unit.id && u.aboard === undefined);

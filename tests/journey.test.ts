@@ -134,6 +134,61 @@ describe('going somewhere far away', () => {
   });
 });
 
+describe('exploring', () => {
+  const explore = (state: GameState, { id }: Unit) => play(state, { type: 'explore', unit: id });
+
+  it('sees all a scout can walk to, then asks for orders', () => {
+    const scout = unit('scout', 0);
+    const strip = 'g'.repeat(16);
+    const island = drawn(strip, strip, strip, strip, strip, strip, 'd'.repeat(16), 'd'.repeat(16), 'd'.repeat(16), strip);
+    let { state, events } = explore(gameOn(island, [scout]), scout);
+    let turns = 0;
+    for (; state.units[0].job; turns++) {
+      expect(turns).toBeLessThan(40);
+      expect(waitingUnits(playerView(state, 0))).toEqual([]);
+      ({ state, events } = round(state));
+    }
+    expect(events).toContainEqual({ type: 'explored', civ: 0, unit: scout.id });
+    // The far shore is out of sight, three tiles off.
+    expect(state.civs[0].explored.slice(0, 16 * 7).every(Boolean)).toBe(true);
+    // It may have used its last move to finish.
+    ({ state } = round(state));
+    expect(waitingUnits(playerView(state, 0))).toHaveLength(1);
+    expect(applyCommand(state, 0, { type: 'explore', unit: scout.id }).ok).toBe(false);
+  });
+
+  it('gives nothing away about land nobody has seen', () => {
+    const first = (far: string) => {
+      const scout = { ...unit('scout', 9), id: 1 };
+      const { events } = explore(gameOn(drawn(`ggg${far}`, `ggg${far}`, `ggg${far}`), [scout]), scout);
+      return events.find((e) => e.type === 'moved')!.path[1];
+    };
+    expect(first('gggggg')).toBe(first('dddddd'));
+  });
+
+  it('opens huts it comes across', () => {
+    const scout = unit('scout', 9);
+    const state = { ...seen(gameOn(field(), [scout])), huts: [11] };
+    expect(explore(state, scout).events.some((e) => e.type === 'hut-opened')).toBe(true);
+  });
+
+  it('stops when raiders are near, or when told to', () => {
+    const scout = unit('scout', 9);
+    const long = drawn('g'.repeat(20), 'g'.repeat(20), 'g'.repeat(20));
+    const { state } = explore(gameOn(long, [{ ...scout, tile: 20 }]), scout);
+    expect(play(state, { type: 'halt', unit: scout.id }).state.units[0].job).toBeUndefined();
+    const raided = { ...state, units: [...state.units, unit('warriors', state.units[0].tile + 3, BARBARIANS)] };
+    const next = round(raided);
+    expect(next.events).toContainEqual({ type: 'halted', civ: 0, unit: scout.id, reason: 'danger' });
+    expect(next.state.units[0].job).toBeUndefined();
+  });
+
+  it('is for scouts only', () => {
+    const walker = unit('warriors', 9);
+    expect(applyCommand(gameOn(field(), [walker]), 0, { type: 'explore', unit: walker.id }).ok).toBe(false);
+  });
+});
+
 describe('sentry', () => {
   const guard = () => {
     const sentry = unit('warriors', 9);
