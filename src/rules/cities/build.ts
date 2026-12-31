@@ -86,7 +86,9 @@ export function construct(state: GameState, city: City, made: Yield): { item: It
       const tile = roomFor(state, city, item.id);
       if (tile === null) continue;
       city.size -= unitType(item.id).citizens ?? 0;
-      finished.push({ item, unit: addUnit(state, city.civ, item.id, tile) });
+      const unit = addUnit(state, city.civ, item.id, tile);
+      unit.fresh = true;
+      finished.push({ item, unit });
     }
     city.projects.splice(city.projects.indexOf(project), 1);
   }

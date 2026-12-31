@@ -1,12 +1,18 @@
 import type { PlayerView } from '../sight.ts';
 import type { Unit } from '../state.ts';
 
-/** The player's units that can still move and have not been told to stay or work, oldest first. */
-export const waitingUnits = ({ units, civ }: Pick<PlayerView, 'units' | 'civ'>): Unit[] =>
-  units.filter((unit) => unit.civ === civ && unit.movesLeft > 0 && !unit.job).sort((a, b) => a.id - b.id);
+type Units = Pick<PlayerView, 'units' | 'civ'>;
 
-/** Whose go it is after this unit: the next oldest that is waiting, then round to the oldest again. */
-export function nextWaiting(view: Pick<PlayerView, 'units' | 'civ'>, after = -1): Unit | undefined {
+/** New units go before the rest, and older ones before younger. */
+const turnOrder = (a: Unit, b: Unit) => Number(!!b.fresh) - Number(!!a.fresh) || a.id - b.id;
+
+/** The player's units that can still move and have not been told to stay or work, in the order they take their turns. */
+export const waitingUnits = ({ units, civ }: Units): Unit[] =>
+  units.filter((unit) => unit.civ === civ && unit.movesLeft > 0 && !unit.job).sort(turnOrder);
+
+/** Whose go it is after this unit: the next one waiting, then round to the first again. */
+export function nextWaiting(view: Units, after?: number): Unit | undefined {
   const others = waitingUnits(view).filter((unit) => unit.id !== after);
-  return others.find((unit) => unit.id > after) ?? others[0];
+  const last = view.units.find((unit) => unit.id === after);
+  return (last && others.find((unit) => turnOrder(last, unit) < 0)) ?? others[0];
 }
