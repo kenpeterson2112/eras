@@ -79,7 +79,9 @@ Assumed:
 - A repair costs half of what the building did, or 2 gold for each point of that to have it at once.
 - A winner moves into the emptied tile, except siege units and any unit that would leave a city to do it.
 - Fortifying takes the rest of the turn. Units heal every turn, whatever they did.
+- Every start has 2 huts within 9 steps on foot, where its island has room (1 on few, 3 on many).
 - Half of all camps come at once on the first day, out of everyone's sight, and at least 5 tiles from each other.
+  Each new camp goes in raiding range of the civ that has the fewest, where there is room.
   Raiders only set out for a city within 14 tiles on foot, and leave a unit in the open alone if their odds are below 40%.
 - A hut only gives a settlement where the realm could have founded a city itself, and once it has a capital. Otherwise it gives a unit.
 - Boarding or leaving a ship takes the rest of a unit's turn. Ships cannot be attacked until rivals can be.
@@ -94,6 +96,24 @@ Assumed:
 - Go to (Ken, Dec 31): hold a tile to send the picked unit there, over as many turns as it takes. It goes on by itself as each turn
   begins, and the unit cycle skips it. Assumed: land nobody has seen counts as open ground until the unit gets there, and a trip
   ends when raiders come within 2 tiles or there is no way on. Any other order ends it too.
+- Auto end turn (Ken, Dec 31): a tick box beside End turn. A turn then ends by itself once every unit has its orders. A turn with no
+  unit to order always waits for the button. Assumed: it also waits while a city has nothing to build or a panel is open, and the
+  browser remembers the choice.
+- What a discovery hut gives is shown in a window of its own (Ken, Dec 31).
+- Two cities that reach the same tile can swap it at any time, for free (Ken, Dec 31). The map names the city that works it, and one
+  tap gives it to the other.
+- Fights are acted out on the map with the camera a little closer (Ken, Dec 31). Each blow shown is a round the rules rolled. The result
+  is told once the fight has been seen. Assumed: only the player's own fights are shown, a tap skips them, and a device set to reduce
+  motion shows none.
+- Auto explore for scouts (Ken, Dec 31): a scout goes to the nearest place that shows something unseen, turn after turn. Assumed: it opens
+  huts on its way, stops for orders when raiders are within 2 tiles, and stops when it has seen all it can walk to.
+- Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified
+  unit sleeps on, and defends better. Dug-in camp guards wake nobody.
+- Inside a city, food, wood and ore stand in a thin column at the left of the screen: what comes in each turn, what is stored, and a
+  fill that rises to the limit (Ken, Dec 31). A rate is a plus or "Flat", never a minus. Food fills towards the next citizen, and a
+  city that is running out of food says so beside its name.
+- A city's second build slot opens at size 5, not 3, so early building is slower and there are fewer units to handle (Ken, Dec 31).
+- Units keep their costs until upkeep arrives in stage 7 (Ken, Dec 31).
 - A galley can enter any coastal tile that has been seen, whether or not the land beside it has (Ken, Dec 31).
 - Land is broken into patches: small woods, lines of hills, and more rivers. The coasts are still Map forge's.
 - Every start has at least 5 grassland or plains, 3 forest and 3 hills in reach of its first city. A few tiles are changed

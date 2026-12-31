@@ -41,7 +41,7 @@ export function workLand(state: GameState, civ: number): { tile: number; improve
   const finished = [];
   for (const unit of state.units) {
     const id = unit.job;
-    if (unit.civ !== civ || !id || id === 'stay' || id === 'fortify') continue;
+    if (unit.civ !== civ || !id || !content.improvements.some((improvement) => improvement.id === id)) continue;
     const { begun = {}, ...works } = state.works[unit.tile] ?? {};
     const done = (begun[id] ?? 0) + workerSpeed(unit);
     if (done < improvementType(id).work - 1e-9) {

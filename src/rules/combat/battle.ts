@@ -91,7 +91,7 @@ export function shotLimit({ hitPoints }: Unit): number {
   return Math.min(roundsPerShot * damagePerRound, Math.floor(hitPoints * archerShotMaxShare));
 }
 
-const side = ({ id, civ, type }: Unit) => ({ id, civ, type });
+const side = ({ id, civ, type, hitPoints }: Unit) => ({ id, civ, type, hitPoints });
 
 /** Fights it out on a tile that may be attacked. Changes `state`. */
 export function attack(state: GameState, unit: Unit, tile: number): GameEvent[] {
@@ -100,24 +100,30 @@ export function attack(state: GameState, unit: Unit, tile: number): GameEvent[] 
   const target = defenderOn(state, tile, unit)!;
   const p = roundChance(attackOf(unit), defenseOf(state, target, unit));
   const roll = rollFor(state, 'battle');
-  const between = { attacker: side(unit), defender: side(target), tile };
+  const between = { attacker: side(unit), defender: side(target), from: unit.tile, tile };
+  const blows: boolean[] = [];
+  const strike = () => {
+    const landed = roll() < p;
+    blows.push(landed);
+    return landed;
+  };
   unit.movesLeft = 0;
   delete unit.job;
 
   if (type.range) {
     let damage = 0;
-    for (let round = 0; round < combat.roundsPerShot; round++) if (roll() < p) damage += combat.damagePerRound;
+    for (let round = 0; round < combat.roundsPerShot; round++) if (strike()) damage += combat.damagePerRound;
     damage = Math.min(damage, shotLimit(target));
     target.hitPoints -= damage;
     const promoted = damage > 0 && learn(state, unit, veterans.pointsPerShot);
-    return [{ type: 'shot', ...between, damage, promoted }];
+    return [{ type: 'shot', ...between, blows, damage, promoted }];
   }
 
-  while (unit.hitPoints > 0 && target.hitPoints > 0) (roll() < p ? target : unit).hitPoints -= combat.damagePerRound;
+  while (unit.hitPoints > 0 && target.hitPoints > 0) (strike() ? target : unit).hitPoints -= combat.damagePerRound;
   const won = unit.hitPoints > 0;
   const [winner, loser] = won ? [unit, target] : [target, unit];
   state.units = state.units.filter((other) => other !== loser);
-  const events: GameEvent[] = [{ type: 'battle', ...between, won, promoted: learn(state, winner, veterans.pointsPerWin) }];
+  const events: GameEvent[] = [{ type: 'battle', ...between, blows, won, promoted: learn(state, winner, veterans.pointsPerWin) }];
   // The winner takes the ground, unless that would leave a city open or the ground is a city.
   const empty = !state.units.some((other) => other.tile === tile && other.civ !== unit.civ);
   const holds = !!cityAt(state, unit.tile) || !!cityAt(state, tile);

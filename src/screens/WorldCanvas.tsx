@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { PlayerView } from '../rules/sight.ts';
 import type { TileNote } from '../world/labels.ts';
+import type { Fight } from '../world/battles.ts';
 import { World } from '../world/World.ts';
 import type { CivLook, Walk, WorldEvents } from '../world/World.ts';
 
@@ -15,6 +16,8 @@ interface Props extends WorldEvents {
   targets: number[];
   /** What tiles give, written on the map. */
   notes: TileNote[];
+  /** The fights that led to this view, acted out before anyone walks. */
+  fights: Fight[];
   /** The moves that led to this view, to show the units walking. */
   walks: Walk[];
   /** Where the camera starts, and how far out. */
@@ -24,14 +27,14 @@ interface Props extends WorldEvents {
 }
 
 /** Puts the 3D world on the page and keeps it in step with the game. */
-export function WorldCanvas({ view, civs, seed, selected, reach, targets, notes, walks, start, worldRef, onPick, onHold, onHour }: Props) {
+export function WorldCanvas({ view, civs, seed, selected, reach, targets, notes, fights, walks, start, worldRef, onPick, onHold, onFought, onHour }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'building' | 'ready' | 'unsupported'>('building');
 
   useEffect(() => {
     let world: World;
     try {
-      world = new World(host.current!, { onPick: () => {}, onHold: () => {}, onHour: () => {} });
+      world = new World(host.current!, { onPick: () => {}, onHold: () => {}, onFought: () => {}, onHour: () => {} });
     } catch (error) {
       console.error(error);
       setState('unsupported');
@@ -45,17 +48,20 @@ export function WorldCanvas({ view, civs, seed, selected, reach, targets, notes,
   }, [worldRef]);
 
   useEffect(() => {
-    if (worldRef.current) worldRef.current.events = { onPick, onHold, onHour };
-  }, [worldRef, onPick, onHold, onHour]);
+    if (worldRef.current) worldRef.current.events = { onPick, onHold, onFought, onHour };
+  }, [worldRef, onPick, onHold, onFought, onHour]);
 
   // Building takes a moment, so let the message reach the screen first.
   const built = useRef<PlayerView['map']>(null);
   useEffect(() => {
     const world = worldRef.current;
-    if (!world) return;
+    if (!world) {
+      if (fights.length) onFought();
+      return;
+    }
     if (built.current === view.map) {
       world.show(view, civs, seed);
-      world.walk(walks);
+      world.play(fights, walks);
       return;
     }
     setState('building');
@@ -65,7 +71,7 @@ export function WorldCanvas({ view, civs, seed, selected, reach, targets, notes,
       setState('ready');
     }, 60);
     return () => clearTimeout(wait);
-  }, [worldRef, view, civs, seed, walks]);
+  }, [worldRef, view, civs, seed, fights, walks]);
 
   useEffect(() => {
     if (state === 'ready') worldRef.current?.lookAt(start.tile, start.distance, false);

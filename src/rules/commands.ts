@@ -9,7 +9,7 @@ import { addCity } from './create.ts';
 import { lookAround, playerView } from './sight.ts';
 import type { City, GameState, Item, Unit } from './state.ts';
 import { endTurn } from './turn.ts';
-import { routeTo, travel, turnsAlong } from './units/journey.ts';
+import { canExplore, explore, routeTo, travel, turnsAlong } from './units/journey.ts';
 import { pathTo } from './units/movement.ts';
 import { canFight } from './units/veterans.ts';
 import { walk } from './units/walk.ts';
@@ -20,13 +20,17 @@ export type Command =
   | { type: 'move'; unit: number; to: number }
   /** Sends a unit somewhere that may take many turns. It goes on by itself as each turn begins. */
   | { type: 'go-to'; unit: number; to: number }
-  /** Ends a trip where the unit is now. */
+  /** Sends a scout to look for what nobody has seen, turn after turn, until there is nothing left or enemies are near. */
+  | { type: 'explore'; unit: number }
+  /** Ends a trip, or a scout's exploring, where the unit is now. */
   | { type: 'halt'; unit: number }
   | { type: 'found-city'; unit: number }
   /** Starts a worker on a farm, a mine or a road where it stands. */
   | { type: 'improve'; unit: number; improvement: string }
   /** Leaves a unit where it is until it is moved. A worker on an improvement works it. */
   | { type: 'stay'; unit: number }
+  /** Leaves a unit where it is until enemies come near. */
+  | { type: 'sentry'; unit: number }
   /** Digs a fighter in for a better defense, until it moves or attacks. */
   | { type: 'fortify'; unit: number }
   /** Attacks whoever defends a tile, or shoots at them. */
@@ -41,8 +45,18 @@ export type Command =
   | { type: 'pin'; city: number; tile: number }
   | { type: 'end-turn' };
 
-/** One of the two in a fight, which may not have lived through it. */
-export type Fighter = Pick<Unit, 'id' | 'civ' | 'type'>;
+/** One of the two in a fight as it began. It may not have lived through it. */
+export type Fighter = Pick<Unit, 'id' | 'civ' | 'type' | 'hitPoints'>;
+
+/** `from` is where the attacker stood, and `blows` says for each round whether the attacker landed it. */
+interface Clash {
+  attacker: Fighter;
+  defender: Fighter;
+  from: number;
+  tile: number;
+  blows: boolean[];
+  promoted: boolean;
+}
 
 /** What a command did, for screens to show. */
 export type GameEvent =
@@ -52,12 +66,16 @@ export type GameEvent =
   | { type: 'sent'; civ: number; unit: number; turns: number }
   /** A trip ended early: enemies are near, or there is no way on. */
   | { type: 'halted'; civ: number; unit: number; reason: 'danger' | 'blocked' }
+  /** A sentry has seen enemies near, and asks for orders. */
+  | { type: 'woken'; civ: number; unit: number }
+  /** A scout has seen everything it knows a way to. */
+  | { type: 'explored'; civ: number; unit: number }
   | { type: 'city-founded'; city: City }
   | { type: 'built'; civ: number; city: number; item: Item }
   | { type: 'resized'; civ: number; city: number; size: number; grew: boolean }
   | { type: 'improved'; civ: number; tile: number; improvement: string; levelled: boolean }
-  | { type: 'battle'; attacker: Fighter; defender: Fighter; tile: number; won: boolean; promoted: boolean }
-  | { type: 'shot'; attacker: Fighter; defender: Fighter; tile: number; damage: number; promoted: boolean }
+  | ({ type: 'battle'; won: boolean } & Clash)
+  | ({ type: 'shot'; damage: number } & Clash)
   | { type: 'hut-opened'; civ: number; tile: number; gift: Gift; gold?: number; unit?: string; city?: number }
   | { type: 'camp-cleared'; civ: number; unit: number; tile: number; gold: number; promoted: boolean }
   /** Raiders reached a city with nobody to defend it. */
@@ -96,7 +114,10 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
   if (!unit) return 'That unit is not yours to command.';
   // Any new order ends a trip.
   delete unit.goal;
-  if (command.type === 'halt') return [];
+  if (command.type === 'halt') {
+    if (unit.job === 'explore') delete unit.job;
+    return [];
+  }
 
   if (command.type === 'found-city') {
     const reason = whyNotFound(state, unit);
@@ -115,8 +136,8 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
     unit.movesLeft = 0;
     return [];
   }
-  if (command.type === 'stay') {
-    unit.job = 'stay';
+  if (command.type === 'stay' || command.type === 'sentry') {
+    unit.job = command.type;
     return [];
   }
   if (command.type === 'fortify') {
@@ -133,6 +154,13 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
     const events = attack(state, unit, command.tile);
     lookAround(state, civ);
     return events;
+  }
+
+  if (command.type === 'explore') {
+    if (unitType(unit.type).kind !== 'scout') return 'Only scouts can explore by themselves.';
+    if (!canExplore(playerView(state, civ), unit)) return 'There is nothing left to explore that a scout can walk to.';
+    unit.job = 'explore';
+    return explore(state, unit);
   }
 
   if (command.type === 'go-to') {

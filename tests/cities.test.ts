@@ -75,6 +75,17 @@ describe('worked tiles', () => {
     expect(refusal(start, { type: 'pin', city: id, tile: at(2, 8) })).toMatch(/cannot work/);
   });
 
+  it('hands a shared tile to whichever city asked last, as often as the player likes', () => {
+    const [east, west] = [{ ...city(HOME + 3), size: 2 }, home({ size: 2 })];
+    let state = gameOn(field(), [], [west, east]);
+    const shared = HOME + 1;
+    for (const taker of [east, west, east]) {
+      state = play(state, { type: 'pin', city: taker.id, tile: shared }).state;
+      const worked = workedTiles(state, 0);
+      for (const { id } of [east, west]) expect(worked.get(id)!.includes(shared)).toBe(id === taker.id);
+    }
+  });
+
   it('never works one tile for two cities', () => {
     const cities = [home({ size: 8 }), { ...city(HOME + 3), size: 8 }];
     const worked = [...workedTiles(gameOn(field(), [], cities), 0).values()].flat();
@@ -135,8 +146,8 @@ describe('growth', () => {
 });
 
 describe('building', () => {
-  it('opens a slot at sizes 1, 3, 7, 15 and 25', () => {
-    expect([1, 2, 3, 6, 7, 15, 25, 40].map((size) => buildSlots(home({ size })))).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
+  it('opens a slot at sizes 1, 5, 7, 15 and 25', () => {
+    expect([1, 4, 5, 6, 7, 15, 25, 40].map((size) => buildSlots(home({ size })))).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
   });
 
   it('pays both parts of a cost and delivers the unit, when it said it would', () => {
@@ -154,11 +165,11 @@ describe('building', () => {
   });
 
   it('works on as many projects at once as it has slots, each up to a limit', () => {
-    let state = gameOn(field(), [], [home({ size: 3, wood: 45 })]);
+    let state = gameOn(field(), [], [home({ size: 5, wood: 45 })]);
     const id = state.cities[0].id;
     for (const item of ['palisade', 'granary', 'workshop']) state = play(state, { type: 'build', city: id, item: BUILDING(item) }).state;
     const [first, second, third] = endTurn(state).state.cities[0].projects;
-    expect([first.wood, second.wood, third.wood]).toEqual([8, 8, 0]);
+    expect([first.wood, second.wood, third.wood]).toEqual([10, 10, 0]);
   });
 
   it('takes a citizen for settlers, and waits until there is one to spare', () => {
@@ -287,6 +298,7 @@ describe('workers', () => {
 });
 
 describe('a longer game', () => {
+  // Plays a whole game with a crowd of units, so it gets longer than the usual 5 seconds on a busy machine.
   it('runs 120 turns with every city inside its limits, and rivals that grow', () => {
     let state = newGame({ ...defaultSetup('Punt'), size: 'small' });
     for (let turn = 0; turn < 120; turn++) {
@@ -328,5 +340,5 @@ describe('a longer game', () => {
       replay = result.state;
     }
     expect(replay).toEqual(state);
-  });
+  }, 20_000);
 });

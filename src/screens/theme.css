@@ -343,6 +343,15 @@ input[type='text'] {
   will-change: transform;
   white-space: nowrap;
 }
+.battle-health {
+  width: 58px;
+  height: 11px;
+  border: 2px solid var(--deep);
+  border-radius: 6px;
+  outline: 2px solid var(--civ);
+  background: linear-gradient(#6fe08a, #38b25a) 0 / var(--health) 100% no-repeat #5b1620;
+  transition: background-size 0.15s;
+}
 .city-label {
   display: flex;
   align-items: center;
@@ -432,6 +441,21 @@ input[type='text'] {
   background: var(--tint);
   color: #0b1240;
   text-align: center;
+}
+.tile-note small {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  max-width: 76px;
+  padding: 2px 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--deep);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
 }
 .tile-note.worked {
   background: #fff;
@@ -578,7 +602,76 @@ input[type='text'] {
   line-height: 1.3;
 }
 .city-panel header small {
+  flex: none;
+}
+.city-panel header small:last-of-type {
   flex: 1;
+}
+.city-panel small.bad {
+  color: #ffc09a;
+  font-weight: 700;
+}
+/* What a city makes and keeps, down the left of the screen. */
+.stores {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 72px);
+  left: max(10px, env(safe-area-inset-left));
+  display: grid;
+  gap: 6px;
+}
+.stores button {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 60px;
+  height: 68px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--tint);
+  border-radius: 9px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--tint) 52%, transparent) 0 0) 0 100% / 100% var(--fill) no-repeat,
+    rgb(10 16 64 / 0.88);
+  font-size: 12px;
+  line-height: 1.25;
+  text-shadow: 0 1px 3px var(--deep), 0 0 2px var(--deep);
+  transition: background-size 0.3s;
+}
+.stores b {
+  font-size: 18px;
+}
+.stores small {
+  font-size: 13px;
+  font-weight: 700;
+}
+.stores .full {
+  box-shadow: 0 0 0 2px #fff;
+}
+.stores svg {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  fill: var(--gold);
+}
+.messages.beside {
+  left: calc(max(10px, env(safe-area-inset-left)) + 68px);
+}
+/* The top bar takes another line on the narrowest phones. */
+@media (max-width: 379px) {
+  .stores {
+    margin-top: 20px;
+  }
+}
+/* A phone on its side has no room for a column above the panel. */
+@media (max-height: 520px) {
+  .stores {
+    grid-auto-flow: column;
+  }
+  .stores button {
+    height: 54px;
+  }
 }
 .icon {
   flex: none;
@@ -599,27 +692,6 @@ input[type='text'] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.resources {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  padding: 0 10px;
-}
-.resources button {
-  position: relative;
-  display: grid;
-  height: 48px;
-  align-content: center;
-  padding: 0 8px 3px;
-  border: 1px solid rgb(233 237 255 / 0.35);
-  border-radius: 8px;
-  background: linear-gradient(var(--tint), var(--tint)) 0 100% / var(--fill) 5px no-repeat rgb(5 10 50 / 0.45);
-  font-size: 15px;
-  line-height: 1.25;
-  text-align: left;
-  text-shadow: inherit;
-  overflow: hidden;
-}
 .food {
   --tint: #a9dc6a;
 }
@@ -631,27 +703,6 @@ input[type='text'] {
 }
 .gold {
   --tint: var(--gold);
-}
-.resources svg {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 16px;
-  fill: none;
-  stroke: var(--mute);
-  stroke-width: 2;
-}
-.resources [aria-pressed='true'] {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px var(--gold);
-}
-.resources [aria-pressed='true'] svg {
-  fill: var(--gold);
-  stroke: var(--gold);
-}
-.resources .bad {
-  color: #ffc09a;
-  font-weight: 700;
 }
 .strip {
   display: flex;
@@ -751,17 +802,6 @@ input[type='text'] {
   text-shadow: 0 1px 4px #000;
   pointer-events: none;
 }
-@media (min-width: 900px) {
-  .city-panel {
-    grid-template-columns: 1fr 1.4fr;
-  }
-  .city-panel header {
-    grid-column: 1 / -1;
-  }
-  .city-panel .strip:last-child {
-    grid-column: 1 / -1;
-  }
-}
 .close {
   flex: none;
   width: 44px;
@@ -848,6 +888,96 @@ input[type='text'] {
 .dock-buttons .button {
   flex: 0 1 190px;
   min-height: 50px;
+}
+.auto-end {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 54px;
+  min-height: 50px;
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  background: rgb(10 16 64 / 0.85);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.auto-end input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--crystal);
+}
+.auto-end:focus-within {
+  outline: 3px solid var(--crystal);
+  outline-offset: 2px;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.discovery {
+  width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 22px 22px 20px;
+  border-color: var(--gold);
+  color: var(--ink);
+  text-align: center;
+  animation: discovery 0.35s ease-out;
+}
+.discovery::backdrop {
+  background: rgb(6 8 34 / 0.66);
+}
+.discovery svg {
+  display: block;
+  width: 168px;
+  margin: 0 auto;
+}
+.discovery .rays {
+  fill: var(--gold);
+  opacity: 0.4;
+}
+.discovery .walls {
+  fill: #c79a63;
+}
+.discovery .door {
+  fill: #3a2415;
+}
+.discovery .roof {
+  fill: var(--gold);
+}
+.discovery .ground {
+  fill: var(--deep);
+}
+.discovery .eyebrow {
+  margin: 8px 0 0;
+  color: var(--gold);
+  font-weight: 800;
+}
+.discovery h2 {
+  margin: 2px 0 6px;
+  font: 700 30px/1.15 var(--display);
+}
+.discovery div p {
+  margin: 0;
+  font-size: 17px;
+}
+.discovery .button {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 18px;
+  font-size: 18px;
+}
+@keyframes discovery {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 .panel-actions {
   display: flex;

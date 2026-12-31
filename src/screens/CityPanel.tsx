@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { buildable, buildSlots, costOf, nextSlotAt, storeSize, turnsLeft, whyNotBuild } from '../rules/cities/build.ts';
+import { buildable, buildSlots, costOf, nextSlotAt, turnsLeft, whyNotBuild } from '../rules/cities/build.ts';
 import { repairGold } from '../rules/cities/buildings.ts';
-import { eats, foodBox, isFullGrown, turnsToGrow } from '../rules/cities/growth.ts';
+import { eats, isFullGrown, turnsToGrow } from '../rules/cities/growth.ts';
 import { cityYield } from '../rules/cities/yields.ts';
 import type { Command } from '../rules/commands.ts';
 import { buildingType, unitType } from '../rules/content/index.ts';
@@ -49,8 +49,6 @@ const rank = ({ kind, id }: Item) => (kind === 'repair' ? -1 : kind === 'buildin
 export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) {
   const made = cityYield(view, city, worked);
   const spare = made.food - eats(city);
-  const box = foodBox(city);
-  const store = storeSize(city);
   const slots = buildSlots(city);
   const nextSlot = nextSlotAt(city);
   const waits = turnsLeft(city, made);
@@ -61,21 +59,17 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
 
   const grows = turnsToGrow(city, spare);
   const lasts = Math.floor((city.pantry + city.food) / -spare) + 1;
-  const growth = isFullGrown(city)
-    ? 'Full size'
-    : grows
-      ? `Grows in ${grows}`
-      : spare === 0
-        ? 'Not growing'
-        : city.size > 1
-          ? `Shrinks in ${lasts}`
-          : 'Hungry';
-  const kept = (amount: number) => (amount >= store ? 'Store full' : `${amount} stored`);
-  const resources = [
-    { id: 'food', name: 'Food', change: spare, note: growth, bad: spare < 0, share: city.food / box },
-    { id: 'wood', name: 'Wood', change: made.wood, note: kept(city.wood), bad: city.wood >= store, share: city.wood / store },
-    { id: 'ore', name: 'Ore', change: made.ore, note: kept(city.ore), bad: city.ore >= store, share: city.ore / store },
-  ] as const;
+  // Running out of food comes first, as the column of stores only ever shows a plus.
+  const growth =
+    spare < 0
+      ? city.size > 1
+        ? `Shrinks in ${lasts}`
+        : 'Hungry'
+      : isFullGrown(city)
+        ? 'Full size'
+        : grows
+          ? `Grows in ${grows}`
+          : 'Not growing';
   const fill = (share: number) => ({ '--fill': `${Math.min(100, share * 100)}%` }) as CSSProperties;
 
   return (
@@ -83,31 +77,11 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
       <header>
         <b className="size" aria-label={`Size ${city.size}`}>{city.size}</b>
         <h2>{city.name}</h2>
+        <small className={spare < 0 ? 'bad' : undefined}>{growth}</small>
         <small>{list(city.buildings.map((id) => `${buildingType(id).name}${city.damaged.includes(id) ? ' (damaged)' : ''}`))}</small>
         {onNext && <IconButton label="Next city" path={NEXT} onClick={onNext} />}
         <IconButton label="Close" path={CROSS} onClick={onClose} />
       </header>
-
-      <div className="resources" role="group" aria-label="What citizens favour">
-        {resources.map(({ id, name, change, note, bad, share }) => {
-          const favoured = city.focus === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              className={id}
-              aria-pressed={favoured}
-              title={favoured ? 'Go back to a balance' : `Favour ${name.toLowerCase()}`}
-              style={fill(share)}
-              onClick={() => send({ type: 'focus', city: city.id, focus: favoured ? 'balanced' : id })}
-            >
-              <b>{name} {change < 0 ? change : `+${change}`}</b>
-              <small className={bad ? 'bad' : undefined}>{note}</small>
-              <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" /></svg>
-            </button>
-          );
-        })}
-      </div>
 
       <div className="strip queue">
         {city.projects.map((project, i) => {

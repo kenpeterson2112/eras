@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { tileCentre, tileUnder } from '../rules/map/hex.ts';
 import type { PlayerView } from '../rules/sight.ts';
+import { Battle } from './battles.ts';
+import type { Fight } from './battles.ts';
 import { CameraRig } from './camera.ts';
 import { buildCities, buildingMaterial } from './cities.ts';
 import { buildGround, groundMaterial, groundShadow, heightTexture, riverGeometry } from './ground.ts';
@@ -36,9 +38,15 @@ export interface WorldEvents {
   onPick: (tile: number) => void;
   /** A tile was pressed and held, or -1 off the map. */
   onHold: (tile: number) => void;
+  /** Every fight has been acted out, or skipped. */
+  onFought: () => void;
   /** The clock moved on, while it is running. */
   onHour: (hour: number) => void;
 }
+
+/** The camera comes this much closer for a fight, and at least this close. */
+const CLOSER = 0.6;
+const CLOSE_ENOUGH = 12;
 
 /** Slower than this per frame, in seconds, and the picture gets simpler. */
 const TOO_SLOW = 0.034;
@@ -68,6 +76,12 @@ export class World {
   private colors: string[] = [];
   /** Units still walking to where the game already has them. */
   private walking = new Set<number>();
+  /** Fights still to act out, the one going on first, and the walks that come after. */
+  private fights: Fight[] = [];
+  private after: Walk[] = [];
+  private battle?: Battle;
+  /** Where the camera was before the fights, and where they took it. */
+  private closeUp?: { back: CameraRig['goal']; at: CameraRig['goal'] };
   private land?: Landscape;
   /** Everything built from the map, rebuilt only when the map changes. */
   private terrain = new Group();
@@ -109,8 +123,8 @@ export class World {
     host.append(canvas, this.labels.element);
     this.rig = new CameraRig(
       canvas,
-      (x, y) => this.events.onPick(this.tileAt(x, y)),
-      (x, y) => this.events.onHold(this.tileAt(x, y)),
+      (x, y) => (this.battle ? this.skipFights() : this.events.onPick(this.tileAt(x, y))),
+      (x, y) => (this.battle ? this.skipFights() : this.events.onHold(this.tileAt(x, y))),
     );
 
     const { sun, soft } = this.daylight;
@@ -133,6 +147,7 @@ export class World {
   show(view: PlayerView, civs: CivLook[], seed: string) {
     const colors = (this.colors = civs.map((civ) => civ.color));
     this.walking.clear();
+    this.clearFights();
     if (view.map !== this.view?.map) this.buildTerrain(view, seed);
     this.view = view;
     const land = this.land!;
@@ -156,8 +171,55 @@ export class World {
     }
   }
 
-  /** Walks units to their tiles in the view just shown, all at once. */
-  walk(walks: Walk[]) {
+  /** Acts out what led to the view just shown: each fight in turn, then everyone's walks at once. */
+  play(fights: Fight[], walks: Walk[]) {
+    if (fights.length && this.view && !this.calm) {
+      this.fights = [...fights];
+      this.after = walks;
+      this.nextFight();
+      return;
+    }
+    this.walk(walks);
+    if (fights.length) this.events.onFought();
+  }
+
+  /** Goes straight to how the fights ended. */
+  private skipFights() {
+    const walks = this.after;
+    this.clearFights();
+    this.showUnits();
+    this.walk(walks);
+    this.events.onFought();
+  }
+
+  private nextFight() {
+    const { view, land, rig } = this;
+    const [fight] = this.fights;
+    if (!fight || !view || !land) return this.skipFights();
+    this.battle?.dispose();
+    this.battle = new Battle(fight, view, this.colors, land);
+    this.scene.add(this.battle.group);
+    this.host.append(this.battle.element);
+    const back = this.closeUp?.back ?? { ...rig.goal };
+    rig.go(this.battle.middle.x, this.battle.middle.z, Math.min(back.distance * CLOSER, CLOSE_ENOUGH));
+    this.closeUp = { back, at: { ...rig.goal } };
+    this.showUnits();
+  }
+
+  private clearFights() {
+    this.battle?.dispose();
+    this.battle = undefined;
+    this.fights = [];
+    this.after = [];
+    if (!this.closeUp) return;
+    const { back, at } = this.closeUp;
+    const { goal } = this.rig;
+    // A player who has moved the camera meanwhile keeps it where they put it.
+    if (goal.x === at.x && goal.z === at.z && goal.distance === at.distance) Object.assign(goal, back);
+    this.closeUp = undefined;
+  }
+
+  private walk(walks: Walk[]) {
     const { view, land } = this;
     if (!view || !land || this.calm) return;
     const going = walks.flatMap(({ unit: id, path }) => {
@@ -185,9 +247,9 @@ export class World {
     this.showUnits();
   }
 
-  /** Keeps the middle of the picture clear of something covering the bottom of the screen. */
-  coverBottom(pixels: number) {
-    this.rig.cover(pixels, this.calm);
+  /** Keeps the middle of the picture clear of what covers the bottom and the left of the screen, in pixels. */
+  cover(bottom: number, left: number) {
+    this.rig.cover(bottom, left, this.calm);
   }
 
   lookAt(tile: number, distance?: number, glide = true) {
@@ -212,6 +274,7 @@ export class World {
 
   dispose() {
     this.renderer.setAnimationLoop(null);
+    this.battle?.dispose();
     this.resizing.disconnect();
     this.rig.dispose();
     disposeInstances(this.scene);
@@ -229,11 +292,28 @@ export class World {
     this.labels.element.remove();
   }
 
-  /** Puts every unit on its tile, apart from those still on their way. */
+  /** The units standing on the map right now. While fights are acted out, nobody has yet moved or fallen in those still to come. */
+  private standing(): PlayerView['units'] {
+    const { units } = this.view!;
+    const [now, ...later] = this.fights;
+    if (!now) return units.filter((unit) => !this.walking.has(unit.id));
+    const before = new Map(this.after.map(({ unit, path }) => [unit, path[0]]));
+    const fallen = new Map<number, PlayerView['units'][number]>();
+    for (const { attacker, defender, from, tile } of later.reverse())
+      for (const [side, at] of [[attacker, from], [defender, tile]] as const) {
+        before.set(side.id, at);
+        if (!units.some(({ id }) => id === side.id)) fallen.set(side.id, { ...side, tile: at, movesLeft: 0, experience: 0, veteran: 0 });
+      }
+    return [...units, ...fallen.values()]
+      .filter(({ id }) => id !== now.attacker.id && id !== now.defender.id)
+      .map((unit) => ({ ...unit, tile: before.get(unit.id) ?? unit.tile }));
+  }
+
+  /** Puts every unit on its tile, apart from those still on their way or fighting. */
   private showUnits() {
     const { view, land, colors } = this;
     if (!view || !land) return;
-    const stacks = stacksIn({ ...view, units: view.units.filter((unit) => !this.walking.has(unit.id)) });
+    const stacks = stacksIn({ ...view, units: this.standing() });
     this.figures.show(view, stacks, colors, land);
     this.labels.show(view, stacks, colors, land, this.notes, this.notes.length ? this.selected : -1);
   }
@@ -311,11 +391,19 @@ export class World {
         this.showUnits();
       }
     }
+    if (this.battle) {
+      this.shadowStale = true;
+      if (this.battle.step(seconds)) {
+        this.fights.shift();
+        this.nextFight();
+      }
+    }
     this.figures.move(uniforms.uTime.value);
     this.birds.move(uniforms.uTime.value, uniforms.uNight.value);
     this.aimShadows(away);
     this.renderer.render(this.scene, rig.camera);
     this.labels.place(rig.camera, this.host.clientWidth, this.host.clientHeight);
+    this.battle?.place(rig.camera, this.host.clientWidth, this.host.clientHeight);
   };
 
   /** Shadows only cover what is near, and are only redrawn when that or the sun has moved. */

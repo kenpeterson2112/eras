@@ -15,13 +15,17 @@ import { canFight } from '../rules/units/veterans.ts';
 import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
 import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
-import type { Walk, World } from '../world/World.ts';
+import type { World } from '../world/World.ts';
 import { CityPanel } from './CityPanel.tsx';
+import { CityStores } from './CityStores.tsx';
+import { Discovery } from './Discovery.tsx';
+import { toPlay } from './fights.ts';
 import { TilePanel } from './TilePanel.tsx';
+import { useAutoEndTurn } from './useAutoEndTurn.ts';
 import { PLAYER } from './useGame.ts';
 import type { Playing } from './useGame.ts';
 import { ViewControls } from './ViewControls.tsx';
-import { count, describe, percent } from './words.ts';
+import { count, describe, discoveries, percent } from './words.ts';
 import { WorldCanvas } from './WorldCanvas.tsx';
 
 interface Props {
@@ -55,9 +59,11 @@ const CLOSE = 13;
 const FAR = 58;
 const NONE: number[] = [];
 const NO_NOTES: TileNote[] = [];
-const NO_WALKS: Walk[] = [];
+const NOTHING: ReturnType<typeof toPlay> = { fights: [], walks: [] };
 /** Screens narrower than this need the camera further out to fit a city's land across. */
 const NARROW = 700;
+/** What the column of stores covers at the left of the screen while inside a city, in pixels, with room to spare. */
+const STORES = 88;
 
 /** The player's capital, or their first unit, or the middle of the map. */
 function homeOf(view: PlayerView): { tile: number; distance: number } {
@@ -71,6 +77,10 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const world = useRef<World>(null);
   const [picked, setPicked] = useState<Pick>();
   const [hour, setHour] = useState(16.5);
+  /** The game whose discoveries the player has already read about. */
+  const [read, setRead] = useState<Playing>();
+  /** The game whose fights the player has already watched. */
+  const [watched, setWatched] = useState<Playing>();
   const game = playing?.game;
 
   const view = useMemo(() => (game ? playerView(game, PLAYER) : mapPreview(map)), [game, map]);
@@ -91,12 +101,16 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const unit = mine.find((u) => u.id === pick.unit);
   const tile = unit?.tile ?? pick.tile;
   const city = pick.inside ? myCities.find((c) => c.tile === tile) : undefined;
-  const worked = useMemo(() => (city ? workedTiles(view, view.civ, view.owners).get(city.id)! : NONE), [view, city]);
+  /** The tiles each of the player's cities works, by city id. */
+  const shares = useMemo(() => workedTiles(view, view.civ, view.owners), [view]);
+  const worked = (city && shares.get(city.id)) ?? NONE;
+  const workerOf = (at: number) => myCities.find((c) => shares.get(c.id)?.includes(at));
   const notes = useMemo(
     () =>
       city
         ? workable(view, city, view.owners).map((at) => ({
             tile: at, ...yieldFor(view, city, at), worked: worked.includes(at), pinned: city.pins.includes(at),
+            by: worked.includes(at) ? undefined : workerOf(at)?.name,
           }))
         : NO_NOTES,
     [view, city, worked],
@@ -148,25 +162,37 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     order({ type: 'go-to', unit: unit.id, to: at }, at);
   };
 
-  const walks = useMemo(
-    () => playing?.events.filter((event) => event.type === 'moved').filter(({ unit: id }) => view.units.some((u) => u.id === id && u.civ === view.civ)) ?? NO_WALKS,
-    [playing, view],
-  );
-  // A unit lost in a fight hands over too.
-  const spent = pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
-  const fought = playing?.events.some((event) => event.type === 'battle' || event.type === 'shot');
+  const { fights, walks } = useMemo(() => (playing?.events.length ? toPlay(playing.events, view) : NOTHING), [playing, view]);
+  /** Fights are being acted out. How they end is kept quiet until then. */
+  const fighting = fights.length > 0 && watched !== playing;
+  const found = playing && !fighting && read !== playing ? discoveries(playing.events, view) : [];
+  // A unit lost in a fight hands over too. Everything waits while the player reads about a discovery.
+  const spent = !fighting && !found.length && pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
   useEffect(() => {
     if (spent === undefined) return;
     // Let the player see the unit arrive first.
     const steps = (walks.find((walk) => walk.unit === spent)?.path.length ?? 1) - 1;
-    const wait = setTimeout(() => goNext(spent), (fought ? 1300 : 300) + steps * SECONDS_PER_TILE * 1000);
+    const wait = setTimeout(() => goNext(spent), (fights.length ? 1000 : 300) + steps * SECONDS_PER_TILE * 1000);
     return () => clearTimeout(wait);
   }, [spent, picked, game]);
 
+  const endTurn = () => {
+    // Nothing picked means the first unit that can move.
+    setPicked(undefined);
+    send({ type: 'end-turn' });
+  };
+  const [autoEnd, setAutoEnd] = useAutoEndTurn(
+    { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && tile < 0 && !idle.length && !found.length && !fighting },
+    endTurn,
+  );
+
   // Each turn opens on the oldest unit that can move.
+  const begun = useRef<number>(undefined);
   useEffect(() => {
+    if (fighting || begun.current === game?.turn) return;
+    begun.current = game?.turn;
     if (waiting[0]) world.current?.lookAt(waiting[0].tile);
-  }, [game?.turn]);
+  }, [game?.turn, fighting]);
 
   // Where the camera starts when a game opens or a preview changes: on the first unit to move, or at home.
   const opened = useRef<{ key: unknown; at: ReturnType<typeof homeOf> }>(undefined);
@@ -178,17 +204,21 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const cityTile = city?.tile;
   const unitId = unit?.id;
   useEffect(() => {
-    if (cityTile === undefined && unitId === undefined) return;
+    if (cityTile === undefined && unitId === undefined && !fighting) return;
     const fit = () => {
-      world.current?.coverBottom(dock.current?.offsetHeight ?? 0);
+      world.current?.cover(dock.current?.offsetHeight ?? 0, cityTile === undefined ? 0 : STORES);
       if (cityTile !== undefined) world.current?.lookAt(cityTile, window.innerWidth < NARROW ? 19 : 15);
     };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [cityTile, unitId]);
+  }, [cityTile, unitId, fighting]);
 
   const era = game && content.eras.find((e) => e.id === game.civs[PLAYER].era);
+  const workedBy = game && tile >= 0 ? workerOf(tile) : undefined;
+  /** Cities that could work this tile in place of the one that does, where more than one can reach it. */
+  const inRange = tile >= 0 && myCities.length > 1 ? myCities.filter((c) => workable(view, c, view.owners).includes(tile)) : [];
+  const takers = inRange.length > 1 ? inRange.filter((c) => c !== workedBy) : [];
   const founder = unit && unitType(unit.type).foundsCities ? unit : undefined;
   const cannotFound = founder && whyNotFound(view, founder);
   const jobs =
@@ -198,7 +228,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const fighter = unit && canFight(unit) && unitType(unit.type).domain === 'land' ? unit : undefined;
   const foe = mover && whyNotAttack(view, mover, tile) === null ? defenderOn(view, tile, mover) : undefined;
   const farmhand = unit && unitType(unit.type).improvesLand && view.works[unit.tile]?.improvement;
-  const messages = playing?.refused ? [playing.refused] : playing ? describe(playing.events, view) : [];
+  const messages = playing?.refused ? [playing.refused] : playing && !fighting ? describe(playing.events, view) : [];
 
   return (
     <main className="map-screen">
@@ -206,15 +236,17 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         view={view}
         civs={civs}
         seed={setup.seed}
-        selected={tile}
-        reach={shown}
-        targets={targets}
+        selected={fighting ? -1 : tile}
+        reach={fighting ? NONE : shown}
+        targets={fighting ? NONE : targets}
         notes={notes}
+        fights={fights}
         walks={walks}
         start={opened.current.at}
         worldRef={world}
         onPick={onPick}
         onHold={onHold}
+        onFought={() => setWatched(playing)}
         onHour={setHour}
       />
       <header className="window top-bar">
@@ -235,7 +267,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
           world.current?.lookAt(home.tile, home.distance);
         }}
       />
-      <div className="messages" role="status">
+      <div className={city ? 'messages beside' : 'messages'} role="status">
         {messages.map((message, i) => (
           <p key={`${game?.history.length} ${i} ${message}`} className="toast">
             {message}
@@ -243,8 +275,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         ))}
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
+      {found.length > 0 && <Discovery key={game?.history.length} found={found} onClose={() => setRead(playing)} />}
+      {city && <CityStores view={view} city={city} worked={worked} send={send} />}
       <footer className="dock" ref={dock}>
-        {city && !myCities.some((c) => c.pins.length) && <p className="city-hint">Tap a tile to put a citizen to work there</p>}
+        {city && (notes.some((note) => note.by) || !myCities.some((c) => c.pins.length)) && (
+          <p className="city-hint">
+            {notes.some((note) => note.by) ? `Tap a tile with another city's name to work it from ${city.name}` : 'Tap a tile to put a citizen to work there'}
+          </p>
+        )}
         {city && (
           <CityPanel
             key={city.id}
@@ -256,12 +294,13 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             onNext={myCities.length > 1 ? () => enter(myCities[(myCities.indexOf(city) + 1) % myCities.length]) : undefined}
           />
         )}
-        {!city && tile >= 0 && (
+        {!city && tile >= 0 && !fighting && (
           <TilePanel
             view={view}
             civs={game?.civs ?? []}
             tile={tile}
             unit={unit}
+            workedBy={workedBy?.name}
             onUnit={chooseUnit}
             onClose={() => (unit ? goNext(unit.id) : choose({ tile: -1 }))}
           >
@@ -289,9 +328,19 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 Fortify
               </button>
             )}
+            {unit && unitType(unit.type).kind === 'scout' && !unit.job && unit.goal === undefined && unit.movesLeft > 0 && (
+              <button type="button" className="button" onClick={() => order({ type: 'explore', unit: unit.id }, tile)}>
+                Explore
+              </button>
+            )}
             {unit && !unit.job && !founder && !fighter && (
               <button type="button" className="button" onClick={() => order({ type: 'stay', unit: unit.id }, tile)}>
                 {farmhand ? `Work the ${improvementType(farmhand).name.toLowerCase()}` : 'Stay here'}
+              </button>
+            )}
+            {unit && !unit.job && unit.goal === undefined && unit.movesLeft > 0 && (
+              <button type="button" className="button" onClick={() => order({ type: 'sentry', unit: unit.id }, tile)}>
+                Sentry
               </button>
             )}
             {myCities.some((c) => c.tile === tile) && (
@@ -311,11 +360,21 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 {away > 0 && <small>{count(away, 'turn')}</small>}
               </button>
             )}
+            {unit?.job === 'explore' && (
+              <button type="button" className="button" onClick={() => send({ type: 'halt', unit: unit.id })}>
+                Stop exploring
+              </button>
+            )}
             {unit?.goal !== undefined && (
               <button type="button" className="button" onClick={() => send({ type: 'halt', unit: unit.id })}>
                 End trip
               </button>
             )}
+            {takers.map((c) => (
+              <button key={c.id} type="button" className="button" onClick={() => send({ type: 'pin', city: c.id, tile })}>
+                {workedBy ? 'Give to' : 'Work from'} {c.name}
+              </button>
+            ))}
             {cannotFound && <p className="hint">{cannotFound}</p>}
           </TilePanel>
         )}
@@ -340,14 +399,15 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             <button
               type="button"
               className="button go"
-              onClick={() => {
-                // Nothing picked means the first unit that can move.
-                setPicked(undefined);
-                send({ type: 'end-turn' });
-              }}
+              onClick={endTurn}
             >
               End turn
             </button>
+            <label className="auto-end">
+              <input type="checkbox" checked={autoEnd} onChange={(e) => setAutoEnd(e.target.checked)} />
+              Auto
+              <span className="unseen"> end turn once every unit has its orders</span>
+            </label>
           </div>
         ) : (
           <div className="dock-buttons">

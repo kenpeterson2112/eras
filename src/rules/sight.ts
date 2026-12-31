@@ -6,17 +6,32 @@ import type { Camp, City, GameState, Unit } from './state.ts';
 
 const HIGH_GROUND = new Set(['hills', 'mountains']);
 
+/** The tiles around each lookout, kept for as long as their map is, as they are asked for after every step anyone takes. */
+const around = new WeakMap<GameMap, Map<number, number[]>>();
+export function inSight(map: GameMap, from: number, radius: number): number[] {
+  const kept = around.get(map) ?? new Map<number, number[]>();
+  around.set(map, kept);
+  // One number for the pair, as this runs thousands of times a turn.
+  const key = radius * tileCount(map) + from;
+  const tiles = kept.get(key) ?? tilesWithin(map, from, radius);
+  kept.set(key, tiles);
+  return tiles;
+}
+
+/** How far a kind of unit sees from a tile. */
+export const sightFrom = (map: GameMap, type: string, tile: number): number =>
+  unitType(type).sight + (HIGH_GROUND.has(map.terrain[tile]) ? content.rules.sight.highGroundBonus : 0);
+
 /** What a civ's units and cities can see right now. */
 export function visibleTiles(state: Pick<GameState, 'map' | 'cities' | 'units'>, civ: number): boolean[] {
-  const { sight, cities } = content.rules;
+  const { cities } = content.rules;
   const seen = new Array<boolean>(tileCount(state.map)).fill(false);
   const look = (from: number, radius: number) => {
-    for (const tile of tilesWithin(state.map, from, radius)) seen[tile] = true;
+    for (const tile of inSight(state.map, from, radius)) seen[tile] = true;
   };
   for (const city of state.cities) if (city.civ === civ) look(city.tile, cities.radius);
   for (const unit of state.units)
-    if (unit.civ === civ)
-      look(unit.tile, unitType(unit.type).sight + (HIGH_GROUND.has(state.map.terrain[unit.tile]) ? sight.highGroundBonus : 0));
+    if (unit.civ === civ) look(unit.tile, sightFrom(state.map, unit.type, unit.tile));
   return seen;
 }
 

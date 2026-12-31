@@ -1,11 +1,11 @@
 {
   "movement": {
-    "source": "Design doc: Terrain movement costs, Zone of control (decided). Letting a rested unit always take one step is assumed, as a unit with 1 move could never enter a forest otherwise. How near enemies end a trip of many turns is assumed",
+    "source": "Design doc: Terrain movement costs, Zone of control (decided). Letting a rested unit always take one step is assumed, as a unit with 1 move could never enter a forest otherwise. How near enemies end a trip or wake a sentry is assumed",
     "riverCrossing": 1,
     "road": 0.5,
     "firstStepAlwaysAllowed": true,
     "enemyNeighbourEndsMove": true,
-    "tripsStopNearEnemies": 2
+    "enemiesNear": 2
   },
   "stacking": {
     "source": "Design doc: Stacking (proposal), Naval movement (decided). Limits by terrain are in terrain.json",
@@ -59,8 +59,10 @@
     "citizensLost": 1
   },
   "huts": {
-    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). Research joins the gifts in stage 5, and its 15 is counted as gold until then",
+    "source": "Design doc: Discovery huts (decided); numbers agreed with Ken (Dec 31). How many are within a walk of each start, and how long that walk is, are assumed. Research joins the gifts in stage 5, and its 15 is counted as gold until then",
     "landPerHut": { "none": null, "few": 100, "normal": 60, "many": 35 },
+    "nearStarts": { "none": 0, "few": 1, "normal": 2, "many": 3 },
+    "walk": 9,
     "fromStarts": 4,
     "apart": 3,
     "gifts": { "gold": 55, "unit": 35, "settlement": 10 },
@@ -78,12 +80,12 @@
     "goldPerShield": 2
   },
   "cities": {
-    "source": "Design doc: Storage, build slots and gold; City growth (decided). The doc sets no city radius, spacing or barred terrain; those three are assumed",
+    "source": "Design doc: Storage, build slots and gold; City growth (decided). The doc sets no city radius, spacing or barred terrain; those three are assumed. The second build slot moved from size 3 to 5 to slow early building (Ken, Dec 31)",
     "radius": 2,
     "centreAtLeast": { "food": 2, "wood": 2, "ore": 2 },
     "closestTogether": 3,
     "cannotFoundOn": ["mountains"],
-    "buildSlotSizes": [1, 3, 7, 15, 25],
+    "buildSlotSizes": [1, 5, 7, 15, 25],
     "sizeCapWithoutAqueduct": 8
   },
   "growth": {

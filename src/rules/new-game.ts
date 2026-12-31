@@ -8,7 +8,7 @@ import { balanceStarts, pickStarts } from './map/starts.ts';
 import { diceFor, shuffled } from './random.ts';
 import { visibleTiles } from './sight.ts';
 import type { GameState, Setup } from './state.ts';
-import { canStandOn } from './units/movement.ts';
+import { canStandOn, stepsFrom } from './units/movement.ts';
 import { stackLimit } from './units/stacking.ts';
 
 export const defaultSetup = (seed: string): Setup => ({ ...content.setup.defaults, realm: '', seed });
@@ -61,19 +61,28 @@ export function newGame(setup: Setup, { map, starts: spots }: NewWorld = makeWor
   return state;
 }
 
-/** Discovery huts, spread over the land and away from every start. */
+/** Discovery huts: a few within a walk of every start, and the rest spread over the land. */
 function placeHuts({ setup, map, units }: GameState, starts: number[]): number[] {
-  const { landPerHut, fromStarts, apart } = content.rules.huts;
+  const { landPerHut, fromStarts, apart, nearStarts, walk } = content.rules.huts;
   const each = landPerHut[setup.huts];
   if (!each) return [];
   const land = map.terrain.flatMap((_, tile) => (isLand(map, tile) ? [tile] : []));
   const huts: number[] = [];
-  for (const tile of shuffled(land, diceFor(setup.seed, 'huts'))) {
-    if (huts.length >= Math.round(land.length / each)) break;
-    if (terrainType(map.terrain[tile]).onlyFor || units.some((unit) => unit.tile === tile)) continue;
-    if (starts.some((start) => distance(map, start, tile) < fromStarts)) continue;
-    if (huts.every((hut) => distance(map, hut, tile) >= apart)) huts.push(tile);
+  const spots = shuffled(land, diceFor(setup.seed, 'huts')).filter(
+    (tile) =>
+      !terrainType(map.terrain[tile]).onlyFor &&
+      units.every((unit) => unit.tile !== tile) &&
+      starts.every((start) => distance(map, start, tile) >= fromStarts),
+  );
+  const add = (from: number[], most: () => boolean) => {
+    for (const tile of from) if (!most() && huts.every((hut) => distance(map, hut, tile) >= apart)) huts.push(tile);
+  };
+  for (const start of starts) {
+    const steps = stepsFrom(map, unitType('settlers'), [start]);
+    const near = (tile: number) => steps[tile] <= walk;
+    add(spots.filter(near), () => huts.filter(near).length >= nearStarts[setup.huts]);
   }
+  add(spots, () => huts.length >= Math.round(land.length / each));
   return huts;
 }
 

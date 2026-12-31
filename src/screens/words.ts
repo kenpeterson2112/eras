@@ -57,11 +57,23 @@ function robbed({ lost, building, wood, ore }: Extract<GameEvent, { type: 'robbe
   return `Raiders reached ${city}. We managed to pay them to leave ${paid}${then ? `, but during negotiations ${then}` : ''}.`;
 }
 
-/** What just happened to the player, most pressing first. Rivals' business stays theirs. */
+/** What the player's units found in discovery huts. These get a window of their own. */
+export const discoveries = (events: GameEvent[], view: PlayerView) =>
+  events.flatMap((event) => {
+    if (event.type !== 'hut-opened' || event.civ !== view.civ) return [];
+    if (event.unit) return [{ title: unitType(event.unit).name, text: 'The people of the hut want to join us, and are ready for orders.' }];
+    if (event.city !== undefined) {
+      const name = view.cities.find((city) => city.id === event.city)?.name ?? 'A new city';
+      return [{ title: name, text: 'The people of the hut join our realm. Their village is now one of our cities.' }];
+    }
+    return [{ title: `${event.gold} gold`, text: 'The people of the hut welcome us with a gift.' }];
+  });
+
+/** What just happened to the player, most pressing first. Rivals' business stays theirs. Huts are left to `discoveries`. */
 export function describe(events: GameEvent[], view: PlayerView): string[] {
   const nameOf = (id: number) => view.cities.find((city) => city.id === id)?.name ?? 'A city';
   const unitName = (id: number) => unitType(view.units.find((unit) => unit.id === id)!.type).name;
-  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : ['battle', 'shot', 'halted'].includes(event.type) ? 1 : 2);
+  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : ['battle', 'shot', 'halted', 'woken', 'explored'].includes(event.type) ? 1 : 2);
   const out = [...events]
     .sort((a, b) => pressing(a) - pressing(b))
     .flatMap((event): string[] => {
@@ -73,16 +85,13 @@ export function describe(events: GameEvent[], view: PlayerView): string[] {
           : [];
       if (event.civ !== view.civ) return [];
       if (event.type === 'sent') return [`${unitName(event.unit)} will get there in ${count(event.turns, 'turn')}.`];
+      if (event.type === 'woken') return [`${unitName(event.unit)} on sentry can see barbarians.`];
+      if (event.type === 'explored') return [`${unitName(event.unit)} has explored everything it can walk to.`];
       if (event.type === 'halted')
         return [`${unitName(event.unit)} stopped on the way: ${event.reason === 'danger' ? 'barbarians are near' : 'there is no way on'}.`];
       if (event.type === 'robbed') return [robbed(event, nameOf(event.city))];
       if (event.type === 'camp-cleared')
         return [`Camp cleared. We found ${event.gold} gold there.${event.promoted ? ' Our troops are veterans now.' : ''}`];
-      if (event.type === 'hut-opened') {
-        if (event.unit) return [`The people of the hut join us: ${unitType(event.unit).name}.`];
-        if (event.city !== undefined) return [`The people of the hut join our realm. Welcome, ${nameOf(event.city)}.`];
-        return [`The people of the hut give us ${event.gold} gold.`];
-      }
       if (event.type === 'built')
         return event.item.kind === 'repair'
           ? [`${nameOf(event.city)} repaired its ${itemType(event.item).name}.`]

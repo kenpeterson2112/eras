@@ -3,13 +3,13 @@ import type { GameEvent } from '../commands.ts';
 import { content, unitType } from '../content/index.ts';
 import type { UnitType } from '../content/index.ts';
 import { addUnit } from '../create.ts';
-import { distance, neighbours, tileCount } from '../map/hex.ts';
+import { distance, neighbours } from '../map/hex.ts';
 import { isLand } from '../map/map.ts';
 import { rollFor, shuffled } from '../random.ts';
 import { lookAround, visibleTiles } from '../sight.ts';
 import { BARBARIANS } from '../state.ts';
 import type { Camp, City, GameState, Unit } from '../state.ts';
-import { canStandOn, reachable } from '../units/movement.ts';
+import { canStandOn, reachable, stepsFrom } from '../units/movement.ts';
 import { stackLimit } from '../units/stacking.ts';
 import { canFight } from '../units/veterans.ts';
 import { attack, defenderOn, heal, targetsOf, winChance } from './battle.ts';
@@ -24,7 +24,7 @@ export function barbariansPlay(state: GameState): GameEvent[] {
   heal(state, BARBARIANS);
   for (const unit of state.units) if (unit.civ === BARBARIANS) unit.movesLeft = unitType(unit.type).moves;
   const events: GameEvent[] = [];
-  const toCity = stepsToCities(state);
+  const toCity = stepsFrom(state.map, raiderType(state), state.cities.map((city) => city.tile));
   for (const raider of state.units.filter((unit) => unit.civ === BARBARIANS && unit.job !== 'fortify'))
     events.push(...raid(state, raider, toCity));
   for (const camp of state.camps) {
@@ -53,9 +53,9 @@ function raiderType(state: GameState): UnitType {
   return foot.reduce((weakest, unit) => (unit.attack < weakest.attack ? unit : weakest));
 }
 
-/** Sets up camps on open land that nobody holds or can see. */
+/** Sets up camps on open land that nobody holds or can see, near whichever civs have the fewest in raiding range. */
 function pitchCamps(state: GameState, wanted: number) {
-  const { fromCities, apart, stopWhenClaimed } = content.rules.barbarians;
+  const { fromCities, apart, stopWhenClaimed, raidRange } = content.rules.barbarians;
   const owners = landOwners(state);
   if (owners.filter((owner, tile) => owner >= 0 && isLand(state.map, tile)).length >= landCount(state) * stopWhenClaimed) return;
   const guard = raiderType(state);
@@ -70,15 +70,21 @@ function pitchCamps(state: GameState, wanted: number) {
       ? [tile]
       : [],
   );
-  for (const tile of shuffled(open, rollFor(state, 'camp'))) {
-    if (wanted <= 0) return;
-    if (state.camps.some((camp) => distance(state.map, camp.tile, tile) < apart)) continue;
+  const spots = shuffled(open, rollFor(state, 'camp'));
+  const reach = state.civs.map((civ) =>
+    stepsFrom(state.map, guard, state.cities.flatMap((city) => (city.civ === civ.id ? [city.tile] : []))),
+  );
+  const inRange = (steps: number[]) => state.camps.filter((camp) => steps[camp.tile] <= raidRange).length;
+  for (; wanted > 0; wanted--) {
+    const free = spots.filter((tile) => state.camps.every((camp) => distance(state.map, camp.tile, tile) >= apart));
+    const shares = shuffled(reach, rollFor(state, 'camp')).sort((a, b) => inRange(a) - inRange(b));
+    const tile = shares.flatMap((steps) => free.find((spot) => steps[spot] <= raidRange) ?? [])[0] ?? free[0];
+    if (tile === undefined) return;
     const camp: Camp = { id: state.nextId++, tile, since: state.turn, foundBy: [] };
     state.camps.push(camp);
     const unit = addUnit(state, BARBARIANS, guard.id, tile);
     unit.camp = camp.id;
     unit.job = 'fortify';
-    wanted--;
   }
 }
 
@@ -91,21 +97,6 @@ function muster(state: GameState, camp: Camp) {
     return free && !cityAt(state, tile) && canStandOn(state.map, type, tile);
   });
   if (spot !== undefined) addUnit(state, BARBARIANS, type.id, spot).camp = camp.id;
-}
-
-/** How many tiles each tile is from the nearest city, on foot. */
-function stepsToCities(state: GameState): number[] {
-  const type = raiderType(state);
-  const steps = new Array<number>(tileCount(state.map)).fill(Infinity);
-  const open = state.cities.map((city) => city.tile);
-  for (const tile of open) steps[tile] = 0;
-  for (const tile of open)
-    for (const next of neighbours(state.map, tile))
-      if (steps[next] === Infinity && canStandOn(state.map, type, next)) {
-        steps[next] = steps[tile] + 1;
-        open.push(next);
-      }
-  return steps;
 }
 
 const isGuarded = (state: GameState, city: City) => state.units.some((unit) => unit.tile === city.tile && canFight(unit));

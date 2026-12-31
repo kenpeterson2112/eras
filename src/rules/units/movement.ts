@@ -19,6 +19,20 @@ export function canStandOn(map: GameMap, type: UnitType, tile: number): boolean 
   return !isLand(map, tile) && (!type.coastOnly || neighbours(map, tile).some((n) => isLand(map, n)));
 }
 
+/** How many tiles each tile is from the nearest of some others, going only where this kind of unit can. */
+export function stepsFrom(map: GameMap, type: UnitType, tiles: number[]): number[] {
+  const steps = new Array<number>(map.terrain.length).fill(Infinity);
+  const open = [...tiles];
+  for (const tile of open) steps[tile] = 0;
+  for (const tile of open)
+    for (const next of neighbours(map, tile))
+      if (steps[next] === Infinity && canStandOn(map, type, next)) {
+        steps[next] = steps[tile] + 1;
+        open.push(next);
+      }
+  return steps;
+}
+
 /** Whether a road runs through a tile. Every city has roads to its gates. */
 export const hasRoad = (board: Pick<Board, 'cities' | 'works'>, tile: number) => !!board.works[tile]?.road || !!cityAt(board, tile);
 
@@ -87,7 +101,7 @@ function explore(board: Board, unit: Unit): Map<number, Leg> {
 }
 
 /** Passing through a full stack is fine; stopping there is not. */
-function hasRoom(board: Board, unit: Unit, tile: number): boolean {
+export function hasRoom(board: Board, unit: Unit, tile: number): boolean {
   // Whoever is aboard a ship takes no room on the water, and the step onto it has already found them a place.
   if (unitType(unit.type).domain === 'land' && !isLand(board.map, tile)) return true;
   const friends = board.units.filter((u) => u.tile === tile && u.civ === unit.civ && u.id !== unit.id && u.aboard === undefined);
