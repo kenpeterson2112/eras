@@ -27,7 +27,7 @@ Change any of these in `data/` if they are wrong.
 - Caravans and Envoys move 1 tile.
 - The Scout has no attack or defense yet.
 - The map is made of hexes, which the doc still lists as an open question.
-- Rivers run along tile edges, about one for every 40 land tiles. Their numbers are in `map.json`.
+- Rivers run along tile edges, about one for every 28 land tiles. Their numbers are in `map.json`.
 - The map maker does not place plains or tundra, because Map forge does not either.
 - A unit that has not moved can always step onto a tile beside it, whatever the cost.
 - "First settlers", the doc's own opening, is the default. "Head start" (a small capital and a few units,
@@ -62,8 +62,12 @@ Change any of these in `data/` if they are wrong.
 ## Decided while playing
 
 - Only scouts can enter mountains (Dec 30). Which units may enter a terrain is `onlyFor` in `terrain.json`.
-- Units take turns by themselves, oldest first. When one is done or put away, the next that can move is picked and
+- Units take turns by themselves: any made this turn first, then oldest to newest. When one is done or put away, the next that can move is picked and
   the map centres on it. Units told to stay or busy working are skipped. Stage 4 should skip fortified units too.
+- Land is broken into patches: small woods, lines of hills, and more rivers. The coasts are still Map forge's.
+- Every start has at least 5 grassland or plains, 3 forest and 3 hills in reach of its first city. A few tiles are changed
+  before the game begins where that is not so. The numbers are `starts.needs` in `map.json`.
+- Still open: a small yield of wood or ore on every tile. Not built until Ken decides.
 - City names and unit badges stay on their own tile and never catch a tap, so the tile behind is always free.
 - The city screen is a low panel, a third of a phone's height at most, and the rest of the screen shows the city's land.
   Buildings that do nothing yet are kept off its list until the stage that gives them a use.

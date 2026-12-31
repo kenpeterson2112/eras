@@ -21,11 +21,15 @@ export interface MapOptions {
 type Placed = (typeof PLACED_TERRAIN)[number];
 const LOWLAND: Placed[] = ['grassland', 'forest', 'marsh', 'desert'];
 
-/** Map forge's generator. The same seed and settings make the same land as they do there, plus rivers. */
+/**
+ * Map forge's generator. The same seed and settings make the same coasts as they do there. What covers the
+ * land is broken into smaller patches: woods, ridges of hills, and more rivers.
+ */
 export function makeMap(options: MapOptions): GameMap {
   const { columns, rows } = content.map.sizes[options.size];
   const shape = content.map.shapes[options.shape];
   const mix = content.map.terrainMix;
+  const patch = content.map.patches;
   const grid: Grid = { columns, rows };
   const count = tileCount(grid);
   const beside = Array.from({ length: count }, (_, i) => neighbours(grid, i));
@@ -41,6 +45,8 @@ export function makeMap(options: MapOptions): GameMap {
   const varyNoise = makeNoise(roll);
   const ox = roll() * 1000;
   const oy = roll() * 1000;
+  const woodNoise = makeNoise(roll);
+  const chainNoise = makeNoise(roll);
   const f = shape.detail / width;
   const height = new Float32Array(count);
   const ridge = new Float32Array(count);
@@ -65,10 +71,10 @@ export function makeMap(options: MapOptions): GameMap {
   const land = Array.from(height, (h, i) => h > sea && !onRim(i));
 
   // Drop one-tile specks of land and fill tiny ponds.
-  for (const patch of patches(beside, land, true)) if (patch.length < 2) for (const i of patch) land[i] = false;
-  for (const patch of patches(beside, land, false))
-    if (!patch.some(onRim) && patch.length < 3)
-      for (const i of patch) {
+  for (const speck of patches(beside, land, true)) if (speck.length < 2) for (const i of speck) land[i] = false;
+  for (const pond of patches(beside, land, false))
+    if (!pond.some(onRim) && pond.length < 3)
+      for (const i of pond) {
         land[i] = true;
         height[i] = sea + 1e-4;
       }
@@ -80,8 +86,14 @@ export function makeMap(options: MapOptions): GameMap {
   // Rank land by height plus ridges, so mountains form ranges.
   const rise = new Float32Array(count);
   const peak = landTiles.reduce((top, i) => Math.max(top, height[i]), -9);
-  for (const i of landTiles)
-    rise[i] = ((height[i] - sea) / (peak - sea + 1e-6)) * 0.55 + ridge[i] * 0.45 * Math.min(1, toWater[i] / 2.5);
+  for (const i of landTiles) {
+    const { x, z: y } = tileCentre(grid, i);
+    const whole = ((height[i] - sea) / (peak - sea + 1e-6)) * 0.55 + ridge[i] * 0.45 * Math.min(1, toWater[i] / 2.5);
+    // Ridges run where this noise crosses zero, which draws long thin lines.
+    const s = 1 / (patch.ridgeTiles * SQRT3);
+    const chain = 1 - Math.min(1, 3 * Math.abs(layered(chainNoise, x * s, y * s, 2)));
+    rise[i] = whole * (1 - patch.ridgeShare) + chain * patch.ridgeShare;
+  }
   const riseRank = ranked(rise, landTiles);
   let terrain: Placed[] = new Array(count).fill('deep-sea');
   const low: number[] = [];
@@ -97,7 +109,9 @@ export function makeMap(options: MapOptions): GameMap {
   // Lowland by moisture.
   for (const i of low) {
     const { x, z: y } = tileCentre(grid, i);
-    moist[i] += 0.35 * Math.exp(-(toWater[i] - 1) / 2.2) + 0.06 * varyNoise(x * f * 6, y * f * 6);
+    const whole = moist[i] + 0.35 * Math.exp(-(toWater[i] - 1) / 2.2) + 0.06 * varyNoise(x * f * 6, y * f * 6);
+    const s = 1 / (patch.forestTiles * SQRT3);
+    moist[i] = whole * (1 - patch.forestShare) + layered(woodNoise, x * s, y * s, 2) * patch.forestShare;
   }
   const moistRank = ranked(moist, low);
   const wet = Math.max(-0.5, Math.min(0.5, options.moisture / 100));
@@ -109,28 +123,26 @@ export function makeMap(options: MapOptions): GameMap {
       terrain[i] = 'desert';
     else terrain[i] = 'grassland';
   }
-  // Smooth the lowland twice, so each kind forms patches.
-  for (let pass = 0; pass < 2; pass++) {
-    const next = [...terrain];
-    for (const i of low) {
-      const near = (kind: Placed) => beside[i].filter((n) => land[n] && terrain[n] === kind).length;
-      const own = near(terrain[i]);
-      let best = terrain[i];
-      let most = own;
-      for (const kind of LOWLAND)
-        if (near(kind) > most) {
-          best = kind;
-          most = near(kind);
-        }
-      if (own === 0 || most >= 4) next[i] = best;
-    }
-    terrain = next;
+  // Smooth the lowland, so each kind forms patches.
+  const next = [...terrain];
+  for (const i of low) {
+    const near = (kind: Placed) => beside[i].filter((n) => land[n] && terrain[n] === kind).length;
+    const own = near(terrain[i]);
+    let best = terrain[i];
+    let most = own;
+    for (const kind of LOWLAND)
+      if (near(kind) > most) {
+        best = kind;
+        most = near(kind);
+      }
+    if (own === 0 || most >= 4) next[i] = best;
   }
+  terrain = next;
   for (const i of low) if (terrain[i] === 'marsh' && toWater[i] > (wet > 0.2 ? 5 : 3)) terrain[i] = 'grassland';
 
-  for (const patch of patches(beside, land, false)) {
-    const lake = !patch.some(onRim) && patch.length <= 24;
-    for (const i of patch) terrain[i] = lake ? 'lake' : toLand[i] <= 1 ? 'shallows' : toLand[i] <= 3 ? 'sea' : 'deep-sea';
+  for (const body of patches(beside, land, false)) {
+    const lake = !body.some(onRim) && body.length <= 24;
+    for (const i of body) terrain[i] = lake ? 'lake' : toLand[i] <= 1 ? 'shallows' : toLand[i] <= 3 ? 'sea' : 'deep-sea';
   }
 
   const rivers = makeRivers(

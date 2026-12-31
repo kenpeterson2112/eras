@@ -72,6 +72,8 @@ export interface Unit {
   hitPoints: number;
   /** Things finished that count towards this unit's next level. */
   experience: number;
+  /** Made as this turn began, so it takes its orders first. */
+  fresh?: boolean;
   /** Something that goes on turn after turn: an improvement being built, or 'stay'. */
   job?: string;
 }

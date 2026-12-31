@@ -237,11 +237,22 @@ const map = z.strictObject({
     forestAbove: share,
     desertBelow: share,
   }),
+  /** How far apart forests and ridges of hills are, in tiles, and how much that counts against the lie of the whole land. */
+  patches: z.strictObject({
+    forestTiles: z.number().positive(),
+    forestShare: share,
+    ridgeTiles: z.number().positive(),
+    ridgeShare: share,
+  }),
   rivers: z.strictObject({ landTilesPerRiver: positive, sourceSpacing: positive, shortest: positive }),
   starts: z.strictObject({
     coastBonus: z.number(),
     smallestLandmass: positive,
     smallestShareOfLand: share,
+    /** Terrain every start has in reach of its first city. */
+    needs: z.array(z.strictObject({ terrain: z.array(id).min(1), atLeast: positive })),
+    /** Added to a spot's score for each needed tile it already has. */
+    needBonus: z.number().nonnegative(),
     tileValue: z.record(id, z.number()),
   }),
 });

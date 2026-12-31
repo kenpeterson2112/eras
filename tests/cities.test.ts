@@ -147,6 +147,8 @@ describe('building', () => {
     expect(state.units).toEqual([]);
     const done = endTurn(state);
     expect(done.state.units).toMatchObject([{ type: 'warriors', civ: 0, tile: HOME, movesLeft: 1 }]);
+    expect(done.state.units[0].fresh).toBe(true);
+    expect(endTurn(done.state).state.units[0].fresh).toBeUndefined();
     expect(done.state.cities[0].projects).toEqual([]);
     expect(done.events).toContainEqual({ type: 'built', civ: 0, city: state.cities[0].id, item: UNIT('warriors') });
   });

@@ -9,6 +9,7 @@ import { workLand } from './units/workers.ts';
 
 /** What happens in a civ's lands as its turn ends: workers work, cities make things, eat and grow. */
 function finishTurn(state: GameState, civ: number): GameEvent[] {
+  for (const unit of state.units) if (unit.civ === civ) delete unit.fresh;
   const events: GameEvent[] = workLand(state, civ).map((done) => ({ type: 'improved', civ, ...done }));
   const worked = workedTiles(state, civ);
   for (const city of state.cities) {
