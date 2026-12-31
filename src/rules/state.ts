@@ -86,6 +86,8 @@ export interface Unit {
   fresh?: boolean;
   /** Something that goes on turn after turn: an improvement being built, 'fortify', or 'stay'. */
   job?: string;
+  /** Where it is heading, over as many turns as that takes. */
+  goal?: number;
   /** The ship carrying it. */
   aboard?: number;
   /** The camp a barbarian came from. */

@@ -25,9 +25,17 @@ export interface CivLook {
   era: string;
 }
 
+/** A unit's way across the map, from where it stood. */
+export interface Walk {
+  unit: number;
+  path: number[];
+}
+
 export interface WorldEvents {
   /** A tile was tapped, or -1 for a tap off the map. */
   onPick: (tile: number) => void;
+  /** A tile was pressed and held, or -1 off the map. */
+  onHold: (tile: number) => void;
   /** The clock moved on, while it is running. */
   onHour: (hour: number) => void;
 }
@@ -58,8 +66,8 @@ export class World {
   private riverWater = waterMaterial(this.uniforms, true);
   private view?: PlayerView;
   private colors: string[] = [];
-  /** A unit still walking to where the game already has it. */
-  private walking?: number;
+  /** Units still walking to where the game already has them. */
+  private walking = new Set<number>();
   private land?: Landscape;
   /** Everything built from the map, rebuilt only when the map changes. */
   private terrain = new Group();
@@ -90,7 +98,7 @@ export class World {
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.phone = Math.min(screen.width, screen.height) < 700;
     const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', '3D view of the world. Drag to move, pinch or scroll to zoom, tap a tile to look at it.');
+    canvas.setAttribute('aria-label', '3D view of the world. Drag to move, pinch or scroll to zoom, tap a tile to look at it, hold one to send the picked unit there.');
     canvas.tabIndex = 0;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.pixelRatio = Math.min(devicePixelRatio || 1, this.phone ? 1.75 : 2);
@@ -99,7 +107,11 @@ export class World {
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     host.append(canvas, this.labels.element);
-    this.rig = new CameraRig(canvas, this.tap);
+    this.rig = new CameraRig(
+      canvas,
+      (x, y) => this.events.onPick(this.tileAt(x, y)),
+      (x, y) => this.events.onHold(this.tileAt(x, y)),
+    );
 
     const { sun, soft } = this.daylight;
     sun.castShadow = true;
@@ -120,7 +132,7 @@ export class World {
   /** Shows a view of the game. The land is only rebuilt when the map is a new one. */
   show(view: PlayerView, civs: CivLook[], seed: string) {
     const colors = (this.colors = civs.map((civ) => civ.color));
-    this.walking = undefined;
+    this.walking.clear();
     if (view.map !== this.view?.map) this.buildTerrain(view, seed);
     this.view = view;
     const land = this.land!;
@@ -144,14 +156,18 @@ export class World {
     }
   }
 
-  /** Walks a unit to its tile in the view just shown. */
-  walk(id: number, path: number[]) {
+  /** Walks units to their tiles in the view just shown, all at once. */
+  walk(walks: Walk[]) {
     const { view, land } = this;
-    const unit = view?.units.find((u) => u.id === id);
-    if (!view || !land || !unit || path.length < 2 || this.calm) return;
-    this.walking = id;
+    if (!view || !land || this.calm) return;
+    const going = walks.flatMap(({ unit: id, path }) => {
+      const unit = view.units.find((u) => u.id === id);
+      return unit && path.length > 1 ? [{ unit, path }] : [];
+    });
+    if (!going.length) return;
+    this.walking = new Set(going.map(({ unit }) => unit.id));
     this.showUnits();
-    this.figures.walk(unit, path, colorOf(this.colors, unit.civ), view, land);
+    for (const { unit, path } of going) this.figures.walk(unit, path, colorOf(this.colors, unit.civ), view, land);
   }
 
   /** Outlines one tile, and the tiles a unit there could move to or attack. */
@@ -213,11 +229,11 @@ export class World {
     this.labels.element.remove();
   }
 
-  /** Puts every unit on its tile, apart from one still on its way. */
+  /** Puts every unit on its tile, apart from those still on their way. */
   private showUnits() {
     const { view, land, colors } = this;
     if (!view || !land) return;
-    const stacks = stacksIn({ ...view, units: view.units.filter((unit) => unit.id !== this.walking) });
+    const stacks = stacksIn({ ...view, units: view.units.filter((unit) => !this.walking.has(unit.id)) });
     this.figures.show(view, stacks, colors, land);
     this.labels.show(view, stacks, colors, land, this.notes, this.notes.length ? this.selected : -1);
   }
@@ -247,15 +263,16 @@ export class World {
     this.land = this.rig.land = land;
   }
 
-  private tap = (x: number, y: number) => {
+  /** The tile drawn at a point on the canvas, or -1. */
+  private tileAt(x: number, y: number): number {
     const { view, land } = this;
-    if (!view || !land) return;
+    if (!view || !land) return -1;
     const place = this.rig.placeAt(x, y, (px, pz) => {
       const under = tileUnder(view.map, px, pz);
       return under < 0 || view.fog[under] === 'unseen' ? 0 : Math.max(0, land.heightAt(px, pz));
     });
-    this.events.onPick(place ? tileUnder(view.map, place.x, place.z) : -1);
-  };
+    return place ? tileUnder(view.map, place.x, place.z) : -1;
+  }
 
   private resize = () => {
     const { clientWidth: width, clientHeight: height } = this.host;
@@ -286,11 +303,11 @@ export class World {
     this.haze.near = uniforms.uHazeNear.value = away * 1.1 + 14;
     this.haze.far = uniforms.uHazeFar.value = away * 2.2 + 85;
     this.sky.position.copy(rig.camera.position);
-    if (this.walking !== undefined) {
-      // The walker's shadow has to keep up with it.
+    if (this.walking.size) {
+      // A walker's shadow has to keep up with it.
       this.shadowStale = true;
       if (this.figures.step(seconds)) {
-        this.walking = undefined;
+        this.walking.clear();
         this.showUnits();
       }
     }

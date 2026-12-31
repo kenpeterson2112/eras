@@ -5,6 +5,7 @@ import type { PlayerView } from '../rules/sight.ts';
 import { BARBARIANS } from '../rules/state.ts';
 import type { Civ, Unit } from '../rules/state.ts';
 import { stackLimit } from '../rules/units/stacking.ts';
+import { routeTo, turnsAlong } from '../rules/units/journey.ts';
 import { turnsToImprove, workerLevel } from '../rules/units/workers.ts';
 import { colorOf, unitIcon } from '../world/icons.ts';
 import { amounts, count, list, strength } from './words.ts';
@@ -20,9 +21,13 @@ interface Props {
   children?: ReactNode;
 }
 
-/** What a unit is busy with, for one that has a job. */
+/** What a unit is busy with, for one that has a job or is on its way somewhere. */
 function busy(view: PlayerView, unit: Unit): string {
   const works = view.works[unit.tile];
+  if (unit.goal !== undefined) {
+    const route = routeTo(view, unit, unit.goal);
+    return route ? `On the way, ${count(turnsAlong(view, unit, route), 'turn')} left.` : 'On the way.';
+  }
   if (unit.aboard !== undefined) return 'Aboard ship. Tap a tile ashore to land.';
   if (unit.job === 'fortify') return 'Fortified until moved.';
   if (unit.job === 'stay')
@@ -117,7 +122,7 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
             unitType(unit.type).improvesLand && `level ${workerLevel(unit)}`,
             `${unit.movesLeft} of ${unitType(unit.type).moves} moves left`,
           ])}
-          . {unit.job && busy(view, unit)}
+          . {(unit.job || unit.goal !== undefined) && busy(view, unit)}
         </p>
       )}
       <div className="panel-actions">{children}</div>

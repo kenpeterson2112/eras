@@ -8,13 +8,14 @@ import type { GameMap } from '../rules/map/map.ts';
 import { mapPreview, playerView } from '../rules/sight.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { City, Setup, Unit } from '../rules/state.ts';
+import { routeTo, turnsAlong } from '../rules/units/journey.ts';
 import { reachable } from '../rules/units/movement.ts';
 import { nextWaiting, waitingUnits } from '../rules/units/waiting.ts';
 import { canFight } from '../rules/units/veterans.ts';
 import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
 import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
-import type { World } from '../world/World.ts';
+import type { Walk, World } from '../world/World.ts';
 import { CityPanel } from './CityPanel.tsx';
 import { TilePanel } from './TilePanel.tsx';
 import { PLAYER } from './useGame.ts';
@@ -42,7 +43,7 @@ interface Pick {
   playing: boolean;
   tile: number;
   unit?: number;
-  /** The unit picked before this one, if it could move here or attack. */
+  /** The unit picked before this one, which may want to come here or attack. */
   mover?: number;
   /** The unit was just given an order. Once it is done for the turn, the next unit takes over. */
   ordered?: boolean;
@@ -54,6 +55,7 @@ const CLOSE = 13;
 const FAR = 58;
 const NONE: number[] = [];
 const NO_NOTES: TileNote[] = [];
+const NO_WALKS: Walk[] = [];
 /** Screens narrower than this need the camera further out to fit a city's land across. */
 const NARROW = 700;
 
@@ -100,8 +102,16 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     [view, city, worked],
   );
   const reach = useMemo(() => (unit ? [...reachable(view, unit).keys()] : worked), [view, unit, worked]);
+  // A unit on its way shows its route instead.
+  const shown = useMemo(() => (unit?.goal !== undefined ? (routeTo(view, unit, unit.goal) ?? NONE) : reach), [view, unit, reach]);
   const targets = useMemo(() => (unit ? targetsOf(view, unit) : NONE), [view, unit]);
-  const mover = mine.find((u) => u.id === pick.mover);
+  const mover = mine.find((u) => u.id === pick.mover && u.tile !== tile);
+  /** Turns until the unit picked before could be here, or null if it cannot get here. */
+  const away = useMemo(() => {
+    const route = mover && routeTo(view, mover, tile);
+    if (!route) return null;
+    return reachable(view, mover).has(tile) ? 0 : turnsAlong(view, mover, route) || null;
+  }, [view, mover, tile]);
 
   const choose = (to: Omit<Pick, 'map' | 'playing'>) => setPicked({ map, playing: !!game, ...to });
   const enter = (next: City) => choose({ tile: next.tile, inside: true });
@@ -130,17 +140,25 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     if (inReach && !own.length) move(unit.id, at);
     // A city with nobody in it opens at once. Otherwise the panel offers both.
     else if (home && !own.length) enter(home);
-    else choose({ tile: at, unit: (own.find((u) => u.movesLeft > 0) ?? own[0])?.id, mover: inReach ? unit.id : undefined });
+    else choose({ tile: at, unit: (own.find((u) => u.movesLeft > 0) ?? own[0])?.id, mover: unit?.id });
+  };
+  /** Holding a tile sends the picked unit there, however far it is. */
+  const onHold = (at: number) => {
+    if (at < 0 || !unit || at === unit.tile) return onPick(at);
+    order({ type: 'go-to', unit: unit.id, to: at }, at);
   };
 
-  const walk = playing?.events.find((event) => event.type === 'moved');
+  const walks = useMemo(
+    () => playing?.events.filter((event) => event.type === 'moved').filter(({ unit: id }) => view.units.some((u) => u.id === id && u.civ === view.civ)) ?? NO_WALKS,
+    [playing, view],
+  );
   // A unit lost in a fight hands over too.
   const spent = pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
   const fought = playing?.events.some((event) => event.type === 'battle' || event.type === 'shot');
   useEffect(() => {
     if (spent === undefined) return;
     // Let the player see the unit arrive first.
-    const steps = walk?.unit === spent ? walk.path.length - 1 : 0;
+    const steps = (walks.find((walk) => walk.unit === spent)?.path.length ?? 1) - 1;
     const wait = setTimeout(() => goNext(spent), (fought ? 1300 : 300) + steps * SECONDS_PER_TILE * 1000);
     return () => clearTimeout(wait);
   }, [spent, picked, game]);
@@ -189,13 +207,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         civs={civs}
         seed={setup.seed}
         selected={tile}
-        reach={reach}
+        reach={shown}
         targets={targets}
         notes={notes}
-        walk={walk}
+        walks={walks}
         start={opened.current.at}
         worldRef={world}
         onPick={onPick}
+        onHold={onHold}
         onHour={setHour}
       />
       <header className="window top-bar">
@@ -286,9 +305,15 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 <small>{unitType(mover.type).range ? `Up to ${shotLimit(foe)} damage` : `${percent(winChance(view, mover, foe))} to win`}</small>
               </button>
             )}
-            {mover && !foe && (
-              <button type="button" className="button" onClick={() => move(mover.id, tile)}>
-                Move {unitType(mover.type).name} here
+            {mover && !foe && away !== null && (
+              <button type="button" className="button" onClick={() => order({ type: 'go-to', unit: mover.id, to: tile }, tile)}>
+                {away ? 'Send' : 'Move'} {unitType(mover.type).name} here
+                {away > 0 && <small>{count(away, 'turn')}</small>}
+              </button>
+            )}
+            {unit?.goal !== undefined && (
+              <button type="button" className="button" onClick={() => send({ type: 'halt', unit: unit.id })}>
+                End trip
               </button>
             )}
             {cannotFound && <p className="hint">{cannotFound}</p>}

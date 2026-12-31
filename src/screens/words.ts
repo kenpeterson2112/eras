@@ -60,7 +60,8 @@ function robbed({ lost, building, wood, ore }: Extract<GameEvent, { type: 'robbe
 /** What just happened to the player, most pressing first. Rivals' business stays theirs. */
 export function describe(events: GameEvent[], view: PlayerView): string[] {
   const nameOf = (id: number) => view.cities.find((city) => city.id === id)?.name ?? 'A city';
-  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : event.type === 'battle' || event.type === 'shot' ? 1 : 2);
+  const unitName = (id: number) => unitType(view.units.find((unit) => unit.id === id)!.type).name;
+  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : ['battle', 'shot', 'halted'].includes(event.type) ? 1 : 2);
   const out = [...events]
     .sort((a, b) => pressing(a) - pressing(b))
     .flatMap((event): string[] => {
@@ -71,6 +72,9 @@ export function describe(events: GameEvent[], view: PlayerView): string[] {
           ? ['Something was in the way, so the move stopped early.']
           : [];
       if (event.civ !== view.civ) return [];
+      if (event.type === 'sent') return [`${unitName(event.unit)} will get there in ${count(event.turns, 'turn')}.`];
+      if (event.type === 'halted')
+        return [`${unitName(event.unit)} stopped on the way: ${event.reason === 'danger' ? 'barbarians are near' : 'there is no way on'}.`];
       if (event.type === 'robbed') return [robbed(event, nameOf(event.city))];
       if (event.type === 'camp-cleared')
         return [`Camp cleared. We found ${event.gold} gold there.${event.promoted ? ' Our troops are veterans now.' : ''}`];

@@ -9,15 +9,19 @@ import { addCity } from './create.ts';
 import { lookAround, playerView } from './sight.ts';
 import type { City, GameState, Item, Unit } from './state.ts';
 import { endTurn } from './turn.ts';
-import { isLand } from './map/map.ts';
-import { arrive } from './units/arrive.ts';
-import { pathTo, shipWithRoom, stepRule } from './units/movement.ts';
+import { routeTo, travel, turnsAlong } from './units/journey.ts';
+import { pathTo } from './units/movement.ts';
 import { canFight } from './units/veterans.ts';
+import { walk } from './units/walk.ts';
 import { whyNotImprove } from './units/workers.ts';
 
 /** Everything a player can do. People, computer rivals and simulations all send these. */
 export type Command =
   | { type: 'move'; unit: number; to: number }
+  /** Sends a unit somewhere that may take many turns. It goes on by itself as each turn begins. */
+  | { type: 'go-to'; unit: number; to: number }
+  /** Ends a trip where the unit is now. */
+  | { type: 'halt'; unit: number }
   | { type: 'found-city'; unit: number }
   /** Starts a worker on a farm, a mine or a road where it stands. */
   | { type: 'improve'; unit: number; improvement: string }
@@ -44,6 +48,10 @@ export type Fighter = Pick<Unit, 'id' | 'civ' | 'type'>;
 export type GameEvent =
   /** `path` starts where the unit stood. `stopped` means something hidden cut the move short. */
   | { type: 'moved'; unit: number; path: number[]; stopped: boolean }
+  /** A unit is on its way, and gets there this many turns from now. */
+  | { type: 'sent'; civ: number; unit: number; turns: number }
+  /** A trip ended early: enemies are near, or there is no way on. */
+  | { type: 'halted'; civ: number; unit: number; reason: 'danger' | 'blocked' }
   | { type: 'city-founded'; city: City }
   | { type: 'built'; civ: number; city: number; item: Item }
   | { type: 'resized'; civ: number; city: number; size: number; grew: boolean }
@@ -86,6 +94,9 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
   }
   const unit = state.units.find((u) => u.id === command.unit && u.civ === civ);
   if (!unit) return 'That unit is not yours to command.';
+  // Any new order ends a trip.
+  delete unit.goal;
+  if (command.type === 'halt') return [];
 
   if (command.type === 'found-city') {
     const reason = whyNotFound(state, unit);
@@ -124,31 +135,22 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
     return events;
   }
 
-  // Planned from what the player can see, then walked through what is really there. A move cut short
-  // never ends on a full stack, because the units on it would have seen what is beside them.
+  if (command.type === 'go-to') {
+    const view = playerView(state, civ);
+    if (!routeTo(view, unit, command.to)) return 'There is no way there that you know of.';
+    delete unit.job;
+    unit.goal = command.to;
+    const events = unit.movesLeft > 0 ? travel(state, unit) : [];
+    const now = playerView(state, civ);
+    const left = unit.goal !== undefined && routeTo(now, unit, unit.goal);
+    return left ? [...events, { type: 'sent', civ, unit: unit.id, turns: Math.max(1, turnsAlong(now, unit, left)) }] : events;
+  }
+
   const plan = pathTo(playerView(state, civ), unit, command.to);
   if (!plan) return 'That unit cannot get there this turn.';
-  const step = stepRule(state, { ...unit });
-  const walked = [unit.tile];
-  const found: GameEvent[] = [];
   delete unit.job;
-  for (const to of plan) {
-    const left = step(unit.tile, to, unit.movesLeft);
-    if (left === null) break;
-    const ship = unitType(unit.type).domain === 'land' && !isLand(state.map, to) ? shipWithRoom(state, civ, to) : undefined;
-    unit.tile = to;
-    unit.movesLeft = left;
-    // Whoever is on a ship waits there until told to go ashore.
-    if (ship) {
-      unit.aboard = ship.id;
-      unit.job = 'stay';
-    } else delete unit.aboard;
-    for (const passenger of state.units) if (passenger.aboard === unit.id) passenger.tile = to;
-    found.push(...arrive(state, unit));
-    walked.push(to);
-    lookAround(state, civ);
-  }
-  return [{ type: 'moved', unit: unit.id, path: walked, stopped: unit.tile !== command.to }, ...found];
+  const { path, found } = walk(state, unit, plan);
+  return [{ type: 'moved', unit: unit.id, path, stopped: unit.tile !== command.to }, ...found];
 }
 
 /** Orders for a city. Changes it, or returns the reason it is not allowed. */
