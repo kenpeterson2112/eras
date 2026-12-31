@@ -48,7 +48,7 @@ const CLOSE = 13;
 const FAR = 58;
 const NONE: number[] = [];
 const NO_NOTES: TileNote[] = [];
-/** On screens narrower than this the city panel covers the bottom half, and the camera makes room. */
+/** Screens narrower than this need the camera further out to fit a city's land across. */
 const NARROW = 700;
 
 /** The player's capital, or their first unit, or the middle of the map. */
@@ -125,9 +125,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const cityTile = city?.tile;
   useEffect(() => {
     const fit = () => {
-      const narrow = window.innerWidth < NARROW;
-      world.current?.coverBottom(cityTile !== undefined && narrow ? (dock.current?.offsetHeight ?? 0) : 0);
-      if (cityTile !== undefined) world.current?.lookAt(cityTile, narrow ? 19 : 15);
+      world.current?.coverBottom(cityTile === undefined ? 0 : (dock.current?.offsetHeight ?? 0));
+      if (cityTile !== undefined) world.current?.lookAt(cityTile, window.innerWidth < NARROW ? 19 : 15);
     };
     fit();
     window.addEventListener('resize', fit);
@@ -188,6 +187,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
       <footer className="dock" ref={dock}>
+        {city && !myCities.some((c) => c.pins.length) && <p className="city-hint">Tap a tile to put a citizen to work there</p>}
         {city && (
           <CityPanel
             key={city.id}

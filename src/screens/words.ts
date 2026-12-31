@@ -14,7 +14,7 @@ export const amounts = ({ food = 0, wood = 0, ore = 0 }: Partial<Yield>) =>
 /** Attack and defense, for units whose numbers are settled. */
 export function strength(type: string): string {
   const { attack, defense } = unitType(type);
-  return attack === null || defense === null ? '' : `attack ${attack}, defense ${defense}`;
+  return attack === null || defense === null ? '' : `Attack ${attack}, defense ${defense}`;
 }
 
 const MOST_MESSAGES = 4;

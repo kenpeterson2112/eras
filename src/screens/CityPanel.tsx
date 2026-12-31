@@ -1,13 +1,12 @@
+import type { CSSProperties } from 'react';
 import { buildable, buildSlots, costOf, itemType, nextSlotAt, storeSize, turnsLeft, whyNotBuild } from '../rules/cities/build.ts';
-import { eats, foodBox, isFullGrown, pantrySize, turnsToGrow } from '../rules/cities/growth.ts';
+import { eats, foodBox, isFullGrown, turnsToGrow } from '../rules/cities/growth.ts';
 import { cityYield } from '../rules/cities/yields.ts';
 import type { Command } from '../rules/commands.ts';
-import { buildingType, content, unitType } from '../rules/content/index.ts';
-import type { Focus } from '../rules/content/index.ts';
+import { buildingType, unitType } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { City, Item } from '../rules/state.ts';
-import { Choice } from './Choice.tsx';
-import { amounts, count, list, strength } from './words.ts';
+import { count, list, strength } from './words.ts';
 
 interface Props {
   view: PlayerView;
@@ -20,130 +19,144 @@ interface Props {
   onNext?: () => void;
 }
 
-const FOCUSES = Object.entries(content.rules.citizens.focus).map(([id, { name }]) => ({ id: id as Focus, name }));
+const CROSS = 'M6 6l12 12M18 6 6 18';
+const UP = 'M12 19V6M6 12l6-6 6 6';
+const NEXT = 'M9 5l7 7-7 7';
 
-/** What an item is good for, and what it asks of the city. */
-function about(item: Item): string {
-  if (item.kind === 'building') {
-    const { effect, waitsFor } = buildingType(item.id);
-    return waitsFor ? `${effect}. No use until ${waitsFor} is in the game` : effect;
-  }
-  const { citizens, foundsCities, improvesLand, moves, sight } = unitType(item.id);
-  return list([
-    foundsCities && 'Founds a city',
-    improvesLand && 'Builds farms, mines and roads',
-    !foundsCities && !improvesLand && list([strength(item.id), count(moves, 'move'), `sees ${count(sight, 'tile')}`]),
-    !!citizens && `takes ${count(citizens, 'citizen')}`,
-  ]);
-}
-
-function Meter({ value, of }: { value: number; of: number }) {
+function IconButton({ label, path, onClick }: { label: string; path: string; onClick: () => void }) {
   return (
-    <span className="meter">
-      <i style={{ width: `${of ? Math.min(100, (value / of) * 100) : 0}%` }} />
-    </span>
+    <button type="button" className="icon" aria-label={label} title={label} onClick={onClick}>
+      <svg viewBox="0 0 24 24"><path d={path} /></svg>
+    </button>
   );
 }
 
-/** Inside one of the player's cities. The map above it shows the tiles its citizens work. */
+/** What an item is good for, in a few words. */
+function about(item: Item): string {
+  if (item.kind === 'building') return buildingType(item.id).effect;
+  const { citizens, foundsCities, improvesLand, sight } = unitType(item.id);
+  if (foundsCities) return list(['New city', !!citizens && `uses ${count(citizens, 'citizen')}`]);
+  if (improvesLand) return 'Farms, mines, roads';
+  return strength(item.id) || `Explores, sees ${sight} tiles`;
+}
+
+/** Growing the realm first, then the city, then the army. */
+const rank = ({ kind, id }: Item) => (kind === 'building' ? 1 : unitType(id).foundsCities || unitType(id).improvesLand ? 0 : 2);
+
+/** Inside one of the player's cities: a low panel, so the city and its land fill the rest of the screen. */
 export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) {
   const made = cityYield(view, city, worked);
   const spare = made.food - eats(city);
   const box = foodBox(city);
-  const grows = turnsToGrow(city, spare);
   const store = storeSize(city);
-  const pantry = pantrySize(city);
   const slots = buildSlots(city);
   const nextSlot = nextSlotAt(city);
   const waits = turnsLeft(city, made);
-  const items = buildable(view, city).filter((item) => whyNotBuild(view, city, item) === null);
+  // Buildings that do nothing until a later part of the game is built stay off the list.
+  const items = buildable(view, city)
+    .filter((item) => whyNotBuild(view, city, item) === null && !(item.kind === 'building' && buildingType(item.id).waitsFor))
+    .sort((a, b) => rank(a) - rank(b));
 
+  const grows = turnsToGrow(city, spare);
+  const lasts = Math.floor((city.pantry + city.food) / -spare) + 1;
   const growth = isFullGrown(city)
-    ? 'As big as it can get for now'
+    ? 'Full size'
     : grows
-      ? `Grows in ${count(grows, 'turn')}`
-      : spare < 0
-        ? 'Eating its stores'
-        : 'Not growing';
-  const row = (item: Item) => {
-    const turns = turnsLeft({ ...city, projects: [...city.projects, { ...item, wood: 0, ore: 0 }] }, made).at(-1);
-    return (
-      <button key={item.id} type="button" className="build-item" onClick={() => send({ type: 'build', city: city.id, item })}>
-        <b>{itemType(item).name}</b>
-        <span>{turns ? count(turns, 'turn') : 'A long time'}</span>
-        <small>{amounts(costOf(item))}</small>
-        <small>{about(item)}</small>
-      </button>
-    );
-  };
+      ? `Grows in ${grows}`
+      : spare === 0
+        ? 'Not growing'
+        : city.size > 1
+          ? `Shrinks in ${lasts}`
+          : 'Hungry';
+  const kept = (amount: number) => (amount >= store ? 'Store full' : `${amount} stored`);
+  const resources = [
+    { id: 'food', name: 'Food', change: spare, note: growth, bad: spare < 0, share: city.food / box },
+    { id: 'wood', name: 'Wood', change: made.wood, note: kept(city.wood), bad: city.wood >= store, share: city.wood / store },
+    { id: 'ore', name: 'Ore', change: made.ore, note: kept(city.ore), bad: city.ore >= store, share: city.ore / store },
+  ] as const;
+  const fill = (share: number) => ({ '--fill': `${Math.min(100, share * 100)}%` }) as CSSProperties;
 
   return (
-    <section className="window tile-panel city-panel" aria-label={city.name}>
+    <section className="window city-panel" aria-label={city.name}>
       <header>
+        <b className="size" aria-label={`Size ${city.size}`}>{city.size}</b>
         <h2>{city.name}</h2>
-        <span>Size {city.size}</span>
-        {onNext && <button type="button" className="button" onClick={onNext}>Next city</button>}
-        <button type="button" className="close" aria-label="Close" onClick={onClose}>
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
+        <small>{list(city.buildings.map((id) => buildingType(id).name))}</small>
+        {onNext && <IconButton label="Next city" path={NEXT} onClick={onNext} />}
+        <IconButton label="Close" path={CROSS} onClick={onClose} />
       </header>
-      <dl className="facts stores">
-        <div>
-          <dt>Food {spare < 0 ? spare : `+${spare}`}</dt>
-          <dd>{city.food} of {box}<Meter value={city.food} of={box} /></dd>
-        </div>
-        <div>
-          <dt>Wood +{made.wood}</dt>
-          <dd>{city.wood} of {store}<Meter value={city.wood} of={store} /></dd>
-        </div>
-        <div>
-          <dt>Ore +{made.ore}</dt>
-          <dd>{city.ore} of {store}<Meter value={city.ore} of={store} /></dd>
-        </div>
-      </dl>
-      <p className="hint">
-        {growth}. {pantry > 0 && `Pantry ${city.pantry} of ${pantry}. `}
-        Tap a tile on the map to send a citizen there. Tap again to let them choose.
-      </p>
-      <Choice label="Citizens favour" options={FOCUSES} value={city.focus} onChange={(focus) => send({ type: 'focus', city: city.id, focus })} />
 
-      <h3>
-        Building <small>{count(slots, 'slot')}{nextSlot && `, another at size ${nextSlot}`}</small>
-      </h3>
-      {!city.projects.length && <p className="hint">Nothing yet. Wood and ore go into store until you pick something below.</p>}
-      {city.projects.map((project, i) => {
-        const cost = costOf(project);
-        const name = itemType(project).name;
-        const takes = project.kind === 'unit' ? (unitType(project.id).citizens ?? 0) : 0;
-        const turns = waits[i];
-        const when =
-          turns === null ? 'Needs more wood or ore' : takes >= city.size ? `Waits for size ${takes + 1}` : `Ready in ${count(turns, 'turn')}`;
-        return (
-          <div key={`${project.id} ${i}`} className="project">
-            <div>
-              <b>{name}</b>
-              <small>{i < slots ? when : `Next in line. ${when}`}</small>
-              <Meter value={project.wood + project.ore} of={cost.wood + cost.ore} />
-            </div>
-            {i >= slots && (
-              <button type="button" className="button" onClick={() => send({ type: 'build-first', city: city.id, index: i })}>
-                First
-              </button>
-            )}
-            <button type="button" className="close" aria-label={`Stop building ${name}`} onClick={() => send({ type: 'cancel-build', city: city.id, index: i })}>
-              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      <div className="resources" role="group" aria-label="What citizens favour">
+        {resources.map(({ id, name, change, note, bad, share }) => {
+          const favoured = city.focus === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={id}
+              aria-pressed={favoured}
+              title={favoured ? 'Go back to a balance' : `Favour ${name.toLowerCase()}`}
+              style={fill(share)}
+              onClick={() => send({ type: 'focus', city: city.id, focus: favoured ? 'balanced' : id })}
+            >
+              <b>{name} {change < 0 ? change : `+${change}`}</b>
+              <small className={bad ? 'bad' : undefined}>{note}</small>
+              <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" /></svg>
             </button>
-          </div>
-        );
-      })}
-      {items.length > 0 && <h3>Add to the list</h3>}
-      <div className="build-list">{items.map(row)}</div>
-      {city.buildings.length > 0 && (
-        <>
-          <h3>Standing here</h3>
-          <p className="hint">{list(city.buildings.map((id) => buildingType(id).name))}</p>
-        </>
-      )}
+          );
+        })}
+      </div>
+
+      <div className="strip queue">
+        {city.projects.map((project, i) => {
+          const cost = costOf(project);
+          const { name } = itemType(project);
+          const takes = project.kind === 'unit' ? (unitType(project.id).citizens ?? 0) : 0;
+          const turns = waits[i];
+          const when = turns === null ? 'Too little made' : takes >= city.size ? `Needs size ${takes + 1}` : count(turns, 'turn');
+          return (
+            <div
+              key={`${project.id} ${i}`}
+              className={i < slots ? 'project' : 'project later'}
+              style={fill((project.wood + project.ore) / (cost.wood + cost.ore))}
+            >
+              <span>
+                <b>{name}</b>
+                <small>{when}</small>
+              </span>
+              {i >= slots && (
+                <IconButton label={`Build ${name} first`} path={UP} onClick={() => send({ type: 'build-first', city: city.id, index: i })} />
+              )}
+              <IconButton label={`Stop building ${name}`} path={CROSS} onClick={() => send({ type: 'cancel-build', city: city.id, index: i })} />
+            </div>
+          );
+        })}
+        {Array.from({ length: Math.max(0, slots - city.projects.length) }, (_, i) => (
+          <p key={i} className="slot">Free slot: pick below</p>
+        ))}
+        {nextSlot && city.projects.length <= slots && <p className="slot locked">Next slot at size {nextSlot}</p>}
+      </div>
+
+      <div className="strip">
+        {items.map((item) => {
+          const { name } = itemType(item);
+          const { wood, ore } = costOf(item);
+          const turns = turnsLeft({ ...city, projects: [...city.projects, { ...item, wood: 0, ore: 0 }] }, made).at(-1);
+          return (
+            <button key={item.id} type="button" className="build-item" onClick={() => send({ type: 'build', city: city.id, item })}>
+              <span>
+                <b>{name}</b>
+                <em>{turns ? count(turns, 'turn') : 'Very long'}</em>
+              </span>
+              <span className="costs">
+                {wood > 0 && <i className="wood" aria-label={`${wood} wood`}>{wood}</i>}
+                {ore > 0 && <i className="ore" aria-label={`${ore} ore`}>{ore}</i>}
+                <small>{about(item)}</small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

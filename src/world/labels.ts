@@ -86,7 +86,8 @@ export class Labels {
     this.element.setAttribute('aria-hidden', 'true');
   }
 
-  show(view: PlayerView, stacks: Stack[], colors: string[], land: Landscape, notes: TileNote[] = []) {
+  /** `inside` is the tile of a city being looked into, which needs no label. */
+  show(view: PlayerView, stacks: Stack[], colors: string[], land: Landscape, notes: TileNote[], inside: number) {
     this.labels = [];
     const add = (tile: number, rank: number, label: HTMLElement, low = true) => {
       const { x, z } = tileCentre(view.map, tile);
@@ -99,10 +100,10 @@ export class Labels {
       const label = element('div', 'city-label');
       label.style.setProperty('--civ', colors[city.civ]);
       label.append(element('b', '', String(city.size)), element('span', '', city.name));
-      const inside = garrisons.get(city.tile);
-      if (inside) label.append(badge(inside, colors));
+      const garrison = garrisons.get(city.tile);
+      if (garrison) label.append(badge(garrison, colors));
       garrisons.delete(city.tile);
-      add(city.tile, city.civ === view.civ ? 0 : 2, label);
+      if (city.tile !== inside) add(city.tile, city.civ === view.civ ? 0 : 2, label);
     }
     for (const stack of garrisons.values()) add(stack.tile, stack.civ === view.civ ? 1 : 3, badge(stack, colors));
     this.labels.sort((a, b) => a.rank - b.rank);

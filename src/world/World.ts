@@ -216,7 +216,7 @@ export class World {
     if (!view || !land) return;
     const stacks = stacksIn({ ...view, units: view.units.filter((unit) => unit.id !== this.walking) });
     this.figures.show(view, stacks, colors, land);
-    this.labels.show(view, stacks, colors, land, this.notes);
+    this.labels.show(view, stacks, colors, land, this.notes, this.notes.length ? this.selected : -1);
   }
 
   private buildTerrain(view: PlayerView, seed: string) {

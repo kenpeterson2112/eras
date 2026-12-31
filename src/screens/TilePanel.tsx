@@ -100,8 +100,8 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
         <p className="unit-facts">
           {unitType(unit.type).name}:{' '}
           {list([
+            strength(unit.type).toLowerCase(),
             unitType(unit.type).improvesLand && `level ${workerLevel(unit)}`,
-            strength(unit.type),
             `${unit.movesLeft} of ${unitType(unit.type).moves} moves left`,
           ])}
           . {unit.job && busy(view, unit)}
