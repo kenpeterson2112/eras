@@ -1,8 +1,9 @@
 {
-  "source": "Design doc: Workers and engineers (farms, mines and dirt roads for a Laborer). Yields and turns are proposals",
+  "source": "Design doc: Workers and engineers (farms, mines and dirt roads for a Laborer). Yields and turns are proposals. Irrigation comes with its tech (Ken, Dec 31); building it over a farm, for 1 more food, is assumed",
   "improvements": [
     { "id": "farm", "name": "Farm", "era": "ancient", "work": 4, "on": ["grassland", "plains"], "adds": { "food": 1 }, "workerAdds": { "food": 1 } },
+    { "id": "irrigation", "name": "Irrigation", "era": "ancient", "work": 4, "over": "farm", "unlock": { "tech": "irrigation" }, "adds": { "food": 2 }, "workerAdds": { "food": 1 } },
     { "id": "mine", "name": "Mine", "era": "ancient", "work": 5, "on": ["hills", "desert"], "adds": { "ore": 1 }, "workerAdds": { "ore": 1 } },
-    { "id": "road", "name": "Road", "era": "ancient", "work": 2, "road": true, "adds": {} }
+    { "id": "road", "name": "Road", "era": "ancient", "work": 3, "road": true, "adds": {} }
   ]
 }

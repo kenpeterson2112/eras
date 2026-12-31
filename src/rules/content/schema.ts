@@ -74,6 +74,8 @@ const unit = z.strictObject({
   cannotBeAttacked: z.boolean().optional(),
   doubleDefenseAgainst: unitKind.optional(),
   unlock: unlock.optional(),
+  /** Only for the realm that has won it. */
+  prize: z.boolean().optional(),
   /** The part of the game that gives this its use, while that is still to be built. Nobody can train it until then. */
   waitsFor: text.optional(),
   note: text.optional(),
@@ -84,13 +86,9 @@ const who = z.strictObject({ units: z.array(id).min(1), kinds: z.array(unitKind)
 
 /** What a tech or a link does for a realm, for the rules to act on. */
 const perk = z.discriminatedUnion('does', [
+  z.strictObject({ does: z.literal('food'), amount: positive, in: z.enum(['capital']) }),
   /** Share added to what a pantry holds. */
   z.strictObject({ does: z.literal('pantry'), share }),
-  /** Share added to the ore of tiles with a mine. */
-  z.strictObject({ does: z.literal('mines'), share }),
-  z.strictObject({ does: z.literal('gold'), perCity: positive }),
-  /** Added to the most ore a project can take in a turn. */
-  z.strictObject({ does: z.literal('build-rate'), ore: positive }),
   z.strictObject({
     does: z.literal('heal'),
     where: z.enum(['open', 'city']),
@@ -99,8 +97,6 @@ const perk = z.discriminatedUnion('does', [
     /** The building the city needs for it. */
     building: id.optional(),
   }),
-  /** Added to the defense of units that are fortified. */
-  z.strictObject({ does: z.literal('dig-in'), defense: positive, who: who.optional() }),
   /** Veteran points for holding off an attack, on top of those for a win. */
   z.strictObject({ does: z.literal('hold-off'), points: positive }),
   /** Share taken off a cost. */
@@ -113,14 +109,15 @@ const perk = z.discriminatedUnion('does', [
   }),
   /** Turns of work saved on some improvements. */
   z.strictObject({ does: z.literal('work'), turns: positive, on: z.array(id).min(1) }),
+  /** Share added to how fast workers build some improvements. */
+  z.strictObject({ does: z.literal('work-speed'), share, on: z.array(id).min(1) }),
   z.strictObject({ does: z.literal('sight'), tiles: positive, who: who.optional() }),
-  /** Moves added to units that begin a turn on a road. */
-  z.strictObject({ does: z.literal('road-start'), moves: positive, who: who.optional() }),
+  /** Share added to the defense that some buildings give. */
+  z.strictObject({ does: z.literal('walls'), share, ids: z.array(id).min(1) }),
+  /** A unit only the holder of a prize can train. */
+  z.strictObject({ does: z.literal('trains'), unit: id }),
   /** Puts huts this near to a realm's cities on its map. */
   z.strictObject({ does: z.literal('huts'), tiles: positive }),
-  /** Science in the capital, in each city linked to it by road, or in each city with a building. */
-  z.strictObject({ does: z.literal('science'), amount: positive, in: id }),
-  z.strictObject({ does: z.literal('science-share'), share }),
 ]);
 
 const tech = z.strictObject({
@@ -130,11 +127,11 @@ const tech = z.strictObject({
   face,
   level: z.int().min(1).max(5),
   beakers: positive,
-  buff: text,
+  /** The small buff, for techs that do more than bring something new. */
+  buff: text.optional(),
   /** What the buff does in the rules, or the part of the game it waits for. */
   perk: perk.optional(),
   waitsFor: text.optional(),
-  keystone: z.boolean().optional(),
   note: text.optional(),
 });
 const techLink = z.strictObject({
@@ -142,8 +139,8 @@ const techLink = z.strictObject({
   bonus: text,
   perk: perk.optional(),
   waitsFor: text.optional(),
-  /** The first realm to complete it wins its era's prize. */
-  contested: z.boolean().optional(),
+  /** Only the first realm to complete it gets the bonus, under this name. */
+  prize: z.strictObject({ id, name: text }).optional(),
 });
 
 const building = z.strictObject({
@@ -152,6 +149,7 @@ const building = z.strictObject({
   era: id,
   line: z.enum(['food', 'production', 'research', 'power', 'defense', 'amenities', 'tile', 'specialty']),
   cost,
+  unlock: unlock.optional(),
   effect: text,
   /** The part of the game that gives this its use, while that is still to be built. */
   waitsFor: text.optional(),
@@ -179,6 +177,9 @@ const improvement = z.strictObject({
   work: positive,
   /** The terrain it can be built on. Left out when any land will do. */
   on: z.array(id).min(1).optional(),
+  /** The improvement it has to be built over, which it replaces. */
+  over: id.optional(),
+  unlock: unlock.optional(),
   road: z.boolean().optional(),
   adds: some,
   /** Added again while a worker stays to work it. */
@@ -206,6 +207,33 @@ const leader = z.strictObject({
   specialty: z.array(area).min(1),
   weakSpot: area,
   why: text,
+});
+
+/** What a computer rival can turn its cities to, once each city has a guard. */
+export const BUILDS = ['settlers', 'workers', 'scouts', 'soldiers', 'buildings'] as const;
+/** One way to play, for a computer rival to follow. */
+const archetype = z.strictObject({
+  id,
+  name: text,
+  faces: z.array(face).min(1).max(2),
+  /** What it goes after first, in words. */
+  chases: text,
+  /** Techs it heads for, in order. After these it takes whatever is cheapest. */
+  techs: z.array(id).min(1),
+  /** What its cities make, most wanted first. */
+  builds: z.array(z.enum(BUILDS)).min(1),
+  buildings: z.array(id).min(1),
+  focus: z.enum(FOCUSES),
+  /** The most cities it settles. */
+  cities: positive,
+  workersPerCity: z.number().nonnegative(),
+  /** Fighters for each city, with the one that guards it. */
+  soldiersPerCity: z.number().min(1),
+  scouts: whole,
+  /** Goes after barbarian camps. */
+  hunts: z.boolean(),
+  /** Joins its cities by road. */
+  roads: z.boolean(),
 });
 
 const government = z.strictObject({ id, name: text, unlock: unlock.nullable(), strength: text, cost: text });
@@ -342,6 +370,12 @@ const rules = z.strictObject({
     catchUpCapWithLibrary: share,
     catchUpCapWithGreatLibrary: share,
   }),
+  ending: z.strictObject({
+    source: text,
+    /** The game ends when the first realm finishes this era. */
+    finalEra: id,
+    score: z.strictObject({ perTech: whole, perCity: whole }),
+  }),
   interventions: z.strictObject({ source: text, chargeCap: positive }),
 });
 
@@ -350,7 +384,7 @@ export const SHAPES = ['continents', 'islands', 'archipelago'] as const;
 const slider = z.strictObject({ min: z.number(), max: z.number() });
 const map = z.strictObject({
   source: text,
-  sizes: z.record(z.enum(SIZES), z.strictObject({ name: text, columns: z.int().min(12), rows: z.int().min(12) })),
+  sizes: z.record(z.enum(SIZES), z.strictObject({ name: text, columns: z.int().min(12), rows: z.int().min(12), civs: z.int().min(2) })),
   shapes: z.record(
     z.enum(SHAPES),
     z.strictObject({
@@ -409,7 +443,6 @@ const setup = z.strictObject({
     landPercent: z.number(),
     moisture: z.number(),
     leader: id,
-    rivals: whole,
     opening: id,
     huts: z.enum(HUTS_LEVELS),
     barbarians: z.enum(BARBARIANS_LEVELS),
@@ -427,6 +460,7 @@ export const FILES = {
   improvements: z.strictObject({ source: text, improvements: z.array(improvement).min(1) }),
   resources: z.strictObject({ source: text, resources: z.array(resource).min(1) }),
   leaders: z.strictObject({ source: text, leaders: z.array(leader).min(1) }),
+  archetypes: z.strictObject({ source: text, archetypes: z.array(archetype).min(1) }),
   governments: z.strictObject({ source: text, governments: z.array(government).min(1) }),
   wonders: z.strictObject({ source: text, eraFaces: z.array(wonderFaces).min(1) }),
   puzzles: z.strictObject({ source: text, puzzles: z.array(puzzle).min(1) }),
@@ -453,6 +487,7 @@ export type Improvement = z.infer<typeof improvement>;
 export type Focus = (typeof FOCUSES)[number];
 export type Cost = z.infer<typeof cost>;
 export type Resource = z.infer<typeof resource>;
+export type Archetype = z.infer<typeof archetype>;
 export type Leader = z.infer<typeof leader>;
 export type MapSize = (typeof SIZES)[number];
 export type MapShape = (typeof SHAPES)[number];

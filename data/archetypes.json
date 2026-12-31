@@ -1,0 +1,69 @@
+{
+  "source": "Design doc: Eight archetypes (names and faces, decided). What each one chases and how it plays are proposals for the computer rivals",
+  "archetypes": [
+    {
+      "id": "economic", "name": "Pure economic", "faces": ["economic"],
+      "chases": "Food and farms first. Irrigation as early as it can, then Trade.",
+      "techs": ["agriculture", "pottery", "masonry", "irrigation", "writing", "trade"],
+      "builds": ["workers", "settlers", "buildings", "soldiers"],
+      "buildings": ["granary", "workshop", "harbour", "scriptorium", "palisade"],
+      "focus": "balanced", "cities": 5, "workersPerCity": 1.2, "soldiersPerCity": 1.2, "scouts": 1, "hunts": false, "roads": false
+    },
+    {
+      "id": "logistical", "name": "Pure logistical", "faces": ["logistical"],
+      "chases": "Horses, roads between its cities, and scouts all over the map. Seafaring for harbours.",
+      "techs": ["the-wheel", "horseback-riding", "road-building", "writing", "mapmaking", "seafaring"],
+      "builds": ["scouts", "settlers", "workers", "buildings", "soldiers"],
+      "buildings": ["workshop", "granary", "harbour", "scriptorium", "palisade"],
+      "focus": "balanced", "cities": 6, "workersPerCity": 1.2, "soldiersPerCity": 1.2, "scouts": 2, "hunts": false, "roads": true
+    },
+    {
+      "id": "military", "name": "Pure military", "faces": ["military"],
+      "chases": "Archers, then Spearmen. A big army that hunts barbarian camps for their gold.",
+      "techs": ["warrior-code", "archery", "bronze-working", "writing", "formation-drill", "fortification"],
+      "builds": ["settlers", "soldiers", "workers", "buildings"],
+      "buildings": ["workshop", "palisade", "granary", "scriptorium", "harbour"],
+      "focus": "balanced", "cities": 5, "workersPerCity": 1, "soldiersPerCity": 2, "scouts": 1, "hunts": true, "roads": false
+    },
+    {
+      "id": "cultural", "name": "Pure cultural", "faces": ["cultural"],
+      "chases": "Writing before anyone else, and a Scriptorium in every city. Well built and well guarded.",
+      "techs": ["ceremonial-burial", "mysticism", "writing", "code-of-laws", "calendar"],
+      "builds": ["settlers", "buildings", "workers", "soldiers"],
+      "buildings": ["scriptorium", "workshop", "palisade", "granary", "harbour"],
+      "focus": "balanced", "cities": 5, "workersPerCity": 1, "soldiersPerCity": 1.5, "scouts": 1, "hunts": false, "roads": false
+    },
+    {
+      "id": "media", "name": "Hegemonic cultural dominance", "faces": ["cultural", "economic"],
+      "chases": "Granaries, then Writing, then Trade for the Ledgers prize.",
+      "techs": ["pottery", "writing", "trade", "calendar"],
+      "builds": ["settlers", "workers", "buildings", "soldiers"],
+      "buildings": ["granary", "scriptorium", "workshop", "harbour", "palisade"],
+      "focus": "food", "cities": 5, "workersPerCity": 1.2, "soldiersPerCity": 1.2, "scouts": 1, "hunts": false, "roads": false
+    },
+    {
+      "id": "artisanal", "name": "Artisanal influence", "faces": ["cultural", "logistical"],
+      "chases": "Scriptoriums and roads side by side, with Mapmaking and Calendar for the Star Charts prize.",
+      "techs": ["the-wheel", "mysticism", "writing", "mapmaking", "calendar", "seafaring"],
+      "builds": ["workers", "settlers", "buildings", "scouts", "soldiers"],
+      "buildings": ["workshop", "scriptorium", "granary", "harbour", "palisade"],
+      "focus": "balanced", "cities": 5, "workersPerCity": 1.2, "soldiersPerCity": 1.2, "scouts": 2, "hunts": false, "roads": true
+    },
+    {
+      "id": "authoritarian", "name": "Pure militaristic authoritarianism", "faces": ["logistical", "military"],
+      "chases": "The Horse Archers prize before anyone else, then Chariots and Spearmen on good roads.",
+      "techs": ["horseback-riding", "archery", "bronze-working", "writing", "mapmaking", "formation-drill"],
+      "builds": ["settlers", "soldiers", "workers", "buildings"],
+      "buildings": ["workshop", "palisade", "scriptorium", "granary", "harbour"],
+      "focus": "balanced", "cities": 5, "workersPerCity": 1, "soldiersPerCity": 1.8, "scouts": 1, "hunts": true, "roads": true
+    },
+    {
+      "id": "colonizing", "name": "Colonizing", "faces": ["economic", "military"],
+      "chases": "As much land as it can hold. Bronze Working and Irrigation for the faster farms prize, and camps cleared as it spreads.",
+      "techs": ["agriculture", "archery", "pottery", "bronze-working", "writing", "irrigation"],
+      "builds": ["settlers", "soldiers", "workers", "buildings"],
+      "buildings": ["granary", "workshop", "palisade", "scriptorium", "harbour"],
+      "focus": "balanced", "cities": 8, "workersPerCity": 1, "soldiersPerCity": 1.5, "scouts": 1, "hunts": true, "roads": false
+    }
+  ]
+}

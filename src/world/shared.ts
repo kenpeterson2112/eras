@@ -100,7 +100,7 @@ export function extend<M extends Material>(
 }
 
 /** How each improvement is painted on the ground. A road adds 4. */
-const PAINTED: Record<string, number> = { farm: 1, mine: 2 };
+const PAINTED: Record<string, number> = { farm: 1, mine: 2, irrigation: 3 };
 const ROAD = 4;
 
 /** Writes what each tile shows into textures: its owner, whether it is in reach, what is built there, and its fog. */

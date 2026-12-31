@@ -28,8 +28,12 @@ export function neighbour(grid: Grid, tile: number, direction: number): number {
   return tileAt(grid, (tile % grid.columns) + dc, row + dr);
 }
 
-export function neighbours(grid: Grid, tile: number): number[] {
-  return [0, 1, 2, 3, 4, 5].map((d) => neighbour(grid, tile, d)).filter((n) => n >= 0);
+/** Worked out once for each grid, as finding a way across the map asks for them all the time. */
+const beside = new WeakMap<Grid, (readonly number[])[]>();
+export function neighbours(grid: Grid, tile: number): readonly number[] {
+  let known = beside.get(grid);
+  if (!known) beside.set(grid, (known = []));
+  return (known[tile] ??= [0, 1, 2, 3, 4, 5].map((d) => neighbour(grid, tile, d)).filter((n) => n >= 0));
 }
 
 /** The direction from a tile to one beside it, or -1 if they do not touch. */

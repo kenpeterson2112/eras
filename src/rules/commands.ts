@@ -80,9 +80,11 @@ export type GameEvent =
   | ({ type: 'battle'; won: boolean } & Clash)
   | ({ type: 'shot'; damage: number } & Clash)
   | { type: 'hut-opened'; civ: number; tile: number; gift: Gift; gold?: number; beakers?: number; unit?: string; city?: number }
-  /** A realm learned a tech. `next` is what it researches now, and `link` the pair this completed. `first` means nobody had won the era's contested link before. */
-  | { type: 'discovered'; civ: number; tech: string; next?: string; link?: [string, string]; first: boolean }
+  /** A realm learned a tech. `place` is 1 for the first in the world. `next` is what it researches now, `link` the pair this completed, and `prize` what that won. */
+  | { type: 'discovered'; civ: number; tech: string; place: number; next?: string; link?: [string, string]; prize?: string }
   | { type: 'era-began'; civ: number; era: string }
+  /** This civ has won. */
+  | { type: 'game-over'; civ: number }
   | { type: 'camp-cleared'; civ: number; unit: number; tile: number; gold: number; promoted: boolean }
   /** Raiders reached a city with nobody to defend it. */
   | { type: 'robbed'; civ: number; city: number; wood: number; ore: number; lost: number; building?: string }
@@ -92,6 +94,7 @@ export type Result = { ok: true; state: GameState; events: GameEvent[] } | { ok:
 
 /** The referee: checks one command and hands back the next state. The state passed in never changes. */
 export function applyCommand(state: GameState, civ: number, command: Command): Result {
+  if (state.outcome) return { ok: false, reason: 'The game is over.' };
   if (civ !== state.active) return { ok: false, reason: 'It is not your turn.' };
   const next: GameState = {
     ...state,

@@ -28,9 +28,9 @@ describe('a new game', () => {
 
   it('gives each civ its own leader, the player first', () => {
     const { civs } = newGame(setup);
-    expect(civs).toHaveLength(4);
+    expect(civs).toHaveLength(5);
     expect(civs[0].leader).toBe('hatshepsut');
-    expect(new Set(civs.map((c) => c.leader)).size).toBe(4);
+    expect(new Set(civs.map((c) => c.leader)).size).toBe(5);
   });
 
   it('opens with a settler and a scout on the start spot', () => {
@@ -55,12 +55,18 @@ describe('a new game', () => {
   });
 });
 
+describe('map sizes', () => {
+  it('seat 3, 4 and 5 realms in all', () => {
+    expect((['small', 'medium', 'large'] as const).map((size) => newGame(defaultSetup('284113', size)).civs.length)).toEqual([3, 4, 5]);
+  });
+});
+
 describe('start spots', () => {
   it('leave every civ room to settle without crossing mountains', () => {
     const settlers = unitType('settlers');
     for (let seed = 1; seed <= 12; seed++) {
-      const { map, units, civs } = newGame({ ...defaultSetup(String(seed)), size: 'small' });
-      expect(civs).toHaveLength(4);
+      const { map, units, civs } = newGame(defaultSetup(String(seed), 'small'));
+      expect(civs).toHaveLength(3);
       for (const { tile } of units.filter((u) => u.type === 'settlers')) {
         const ground = new Set([tile]);
         for (const at of ground) for (const n of neighbours(map, at)) if (canStandOn(map, settlers, n)) ground.add(n);
@@ -79,8 +85,8 @@ describe('fair starts', () => {
     for (const size of ['small', 'large'] as const)
       for (const shape of ['continents', 'islands', 'archipelago'] as const)
         for (let seed = 1; seed <= 5; seed++) {
-          const { map, starts } = makeWorld({ ...defaultSetup(String(seed)), size, shape });
-          expect(starts).toHaveLength(4);
+          const { map, starts } = makeWorld({ ...defaultSetup(String(seed), size), shape });
+          expect(starts).toHaveLength(content.map.sizes[size].civs);
           for (const start of starts)
             for (const { terrain, atLeast } of options)
               expect(around(map, start).filter((t) => terrain.includes(t)).length).toBeGreaterThanOrEqual(atLeast);
@@ -99,7 +105,7 @@ describe('fair starts', () => {
 });
 
 describe('sight and fog', () => {
-  const seen = (map: GameMap, type: string) => visibleTiles({ map, research: [], cities: [], units: [unit(type, CENTRE)] }, 0).filter(Boolean).length;
+  const seen = (map: GameMap, type: string) => visibleTiles({ map, research: [], contested: {}, cities: [], units: [unit(type, CENTRE)] }, 0).filter(Boolean).length;
 
   it('sees 1 tile, 2 for scouts and mounted units, and 1 more from high ground', () => {
     expect(seen(open(), 'warriors')).toBe(7);
@@ -109,7 +115,7 @@ describe('sight and fog', () => {
   });
 
   it('sees the whole radius of a city', () => {
-    expect(visibleTiles({ map: open(), research: [], cities: [city(CENTRE)], units: [] }, 0).filter(Boolean)).toHaveLength(19);
+    expect(visibleTiles({ map: open(), research: [], contested: {}, cities: [city(CENTRE)], units: [] }, 0).filter(Boolean)).toHaveLength(19);
   });
 
   it('hides unseen land, and units that are out of sight', () => {

@@ -120,9 +120,9 @@
     "levelsAt": [3, 8, 16]
   },
   "research": {
-    "source": "Design doc: Leaving an era; Catch-up bonus (decided, caps pending); queue of three (decided). The era checklist was agreed with Ken (Dec 31). Science is set so a tech takes about 5 to 6 turns early on (Ken, Dec 31). The cascade is assumed",
+    "source": "Design doc: Leaving an era; Catch-up bonus (decided, caps pending); queue of three (decided). The era checklist was agreed with Ken (Dec 31). Science is set by simulation so a tech takes about 5 to 6 turns (Ken, Dec 31). The cascade is assumed",
     "queue": 3,
-    "science": { "capital": 5.5, "perCity": 0.5, "perCitizen": 0.1 },
+    "science": { "capital": 6, "perCity": 0.2, "perCitizen": 0.05 },
     "cascade": { "2": 0.03, "3": 0.06, "4": 0.1 },
     "eraExitLevelOnEveryFace": 2,
     "eraExitBeakerShare": 0.75,
@@ -133,6 +133,11 @@
     "catchUpCap": 0.3,
     "catchUpCapWithLibrary": 0.5,
     "catchUpCapWithGreatLibrary": 0.7
+  },
+  "ending": {
+    "source": "Design doc: Final era (decided); Test games (Ken, Dec 31): until wonders and victories arrive, the first civ to finish the Ancient era wins. The score is a proposal, and gains wonders when they arrive",
+    "finalEra": "ancient",
+    "score": { "perTech": 1, "perCity": 2 }
   },
   "interventions": {
     "source": "Design doc: Earned interventions and leaders (decided)",

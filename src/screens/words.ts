@@ -1,14 +1,21 @@
 import { itemType } from '../rules/cities/build.ts';
 import type { Yield } from '../rules/cities/yields.ts';
 import type { GameEvent } from '../rules/commands.ts';
-import { buildingType, content, unitType } from '../rules/content/index.ts';
+import { buildingType, content, improvementType, unitType } from '../rules/content/index.ts';
 import type { Tech, TechLink } from '../rules/content/index.ts';
+import type { Brought } from '../rules/research/tree.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import { BARBARIANS } from '../rules/state.ts';
-import type { Item } from '../rules/state.ts';
+import type { GameState, Item } from '../rules/state.ts';
 
 export const list = (items: (string | false | undefined | null)[]) => items.filter(Boolean).join(', ');
 export const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** How many cities a civ holds, in words. */
+export function cityCount({ cities }: Pick<GameState, 'cities'>, civ: number): string {
+  const held = cities.filter((city) => city.civ === civ).length;
+  return held === 1 ? '1 city' : `${held} cities`;
+}
 
 /** Food, wood and ore in words, leaving out what there is none of. */
 export const amounts = ({ food = 0, wood = 0, ore = 0 }: Partial<Yield>) =>
@@ -28,7 +35,19 @@ export function strength(type: string, veteran = 0): string {
 
 /** What a tech or a link gives, and whether that still has to wait. */
 export const bonus = (from: Tech | TechLink) =>
-  `${'buff' in from ? from.buff : from.bonus}${from.waitsFor ? ` (starts when ${from.waitsFor} ${from.waitsFor.endsWith('s') ? 'join' : 'joins'} the game)` : ''}`;
+  `${'techs' in from ? from.bonus : from.buff}${from.waitsFor ? ` (starts when ${from.waitsFor} ${from.waitsFor.endsWith('s') ? 'join' : 'joins'} the game)` : ''}`;
+
+/** What something new is good for. */
+export function use({ kind, id }: Brought): string {
+  if (kind === 'unit') return strength(id);
+  if (kind === 'building') return buildingType(id).effect;
+  const { over, adds } = improvementType(id);
+  return `Workers build it${over ? ` over a ${improvementType(over).name.toLowerCase()}` : ''}, for ${amounts(adds)} in all`;
+}
+
+const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
+/** Where a realm came in the race to a tech. */
+export const placeName = (place: number) => `${ORDINALS[place - 1]} discoverer`;
 
 const MOST_MESSAGES = 4;
 

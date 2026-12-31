@@ -11,6 +11,7 @@
     "check:data": "node scripts/check-data.ts",
     "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.rules.json",
     "test": "vitest run",
+    "simulate": "node scripts/simulate.ts",
     "build": "npm run check:data && npm run check:types && vite build",
     "preview": "vite preview"
   },

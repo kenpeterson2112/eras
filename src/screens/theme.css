@@ -1070,6 +1070,72 @@ input[type='text'] {
   border: 1px solid var(--gold);
   font-weight: 800;
 }
+.realms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+.realms button {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: 0 8px;
+  width: 100%;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.realms i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.realms small,
+.realms span {
+  grid-column: 2;
+  color: var(--mute);
+}
+.standings {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.standings li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  text-align: left;
+}
+.standings i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.standings span {
+  font-weight: 800;
+}
+.standings small {
+  grid-column: 2 / -1;
+}
+.standings .ours {
+  border: 1px solid var(--gold);
+}
+.badge {
+  color: #ffe8a3;
+  font-weight: 800;
+}
 .discovery .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1383,6 +1449,7 @@ input[type='text'] {
   color: #dbe1ff;
 }
 .tech .unlocks,
+.tech .badge,
 .tech-sheet .unlocks {
   color: #ffe8a3;
   font-weight: 800;

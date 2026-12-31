@@ -4,6 +4,7 @@ import { distance, tileCount, tilesWithin } from './map/hex.ts';
 import type { GameMap } from './map/map.ts';
 import { nothingKnown } from './research/learn.ts';
 import { isFor, perksOf, total } from './research/perks.ts';
+import type { Learned } from './research/perks.ts';
 import type { Camp, City, GameState, Research, Unit } from './state.ts';
 
 const HIGH_GROUND = new Set(['hills', 'mountains']);
@@ -21,14 +22,14 @@ export function inSight(map: GameMap, from: number, radius: number): number[] {
 }
 
 /** How far a unit would see from a tile. */
-export function sightFrom(board: Pick<GameState, 'map' | 'research'>, unit: Unit, tile: number, perks = perksOf(board, unit.civ, 'sight')): number {
+export function sightFrom(board: Learned & Pick<GameState, 'map'>, unit: Unit, tile: number, perks = perksOf(board, unit.civ, 'sight')): number {
   const type = unitType(unit.type);
   const high = HIGH_GROUND.has(board.map.terrain[tile]) ? content.rules.sight.highGroundBonus : 0;
   return type.sight + high + total(perks, ({ who, tiles }) => (isFor(who, type) ? tiles : 0));
 }
 
 /** What a civ's units and cities can see right now. */
-export function visibleTiles(state: Pick<GameState, 'map' | 'cities' | 'units' | 'research'>, civ: number): boolean[] {
+export function visibleTiles(state: Learned & Pick<GameState, 'map' | 'cities' | 'units'>, civ: number): boolean[] {
   const { cities } = content.rules;
   const seen = new Array<boolean>(tileCount(state.map)).fill(false);
   const look = (from: number, radius: number) => {
@@ -88,6 +89,23 @@ export function playerView(state: GameState, civ: number): PlayerView {
     contested: state.contested,
   };
 }
+
+/** The whole game with nothing hidden, for watching the computer play. */
+export const wholeView = (state: GameState): PlayerView => ({
+  map: state.map,
+  civ: -1,
+  fog: new Array<Fog>(tileCount(state.map)).fill('visible'),
+  owners: landOwners(state),
+  cities: state.cities,
+  units: state.units,
+  works: state.works,
+  huts: state.huts,
+  camps: state.camps,
+  gold: 0,
+  era: content.eras[0].id,
+  research: state.research,
+  contested: state.contested,
+});
 
 /** A whole map with nothing hidden and nobody on it, to look over before a game starts. */
 export function mapPreview(map: GameMap): PlayerView {

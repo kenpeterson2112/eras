@@ -56,6 +56,7 @@ function checkReferences(c: ContentFiles): Issue[] {
   unique('resources', 'resources', c.resources.resources);
   const leaders = unique('leaders', 'leaders', c.leaders.leaders);
   unique('governments', 'governments', c.governments.governments);
+  unique('archetypes', 'archetypes', c.archetypes.archetypes);
   unique('puzzles', 'puzzles', c.puzzles.puzzles);
 
   const inEra = (file: FileName, list: string, rows: { era: string }[]) =>
@@ -85,25 +86,51 @@ function checkReferences(c: ContentFiles): Issue[] {
   const missing = (file: FileName, path: (string | number)[], known: Set<string>, what: string, ids: string[] = []) => {
     for (const id of ids) if (!known.has(id)) issues.push({ file, path, message: `no ${what} called "${id}"` });
   };
-  const checkBonus = (path: (string | number)[], { perk, waitsFor }: { perk?: Perk; waitsFor?: string }) => {
-    if (!perk === !waitsFor) issues.push({ file: 'techs', path, message: 'needs either a perk or what it waits for' });
+  const checkBonus = (path: (string | number)[], { perk }: { perk?: Perk }) => {
     if (!perk) return;
     if ('who' in perk) missing('techs', path, units, 'unit', perk.who?.units);
     if (perk.does === 'heal' && perk.building) missing('techs', path, buildings, 'building', [perk.building]);
     if (perk.does === 'cost') missing('techs', path, perk.of === 'unit' ? units : buildings, perk.of, perk.ids);
     if (perk.does === 'work') missing('techs', path, improvements, 'improvement', perk.on);
-    if (perk.does === 'science' && !['capital', 'linked'].includes(perk.in)) missing('techs', path, buildings, 'building', [perk.in]);
+    if (perk.does === 'work-speed') missing('techs', path, improvements, 'improvement', perk.on);
+    if (perk.does === 'walls') missing('techs', path, buildings, 'building', perk.ids);
+    if (perk.does === 'trains') missing('techs', path, units, 'unit', [perk.unit]);
   };
-  c.techs.techs.forEach((tech, i) => checkBonus(['techs', i], tech));
-  c.techs.links.forEach((link, i) => checkBonus(['links', i], link));
-  for (const { id } of c.eras.eras) {
-    const contested = c.techs.links.filter((link) => link.contested && c.techs.techs.find((t) => t.id === link.techs[0])?.era === id);
-    if (contested.length > 1) issues.push({ file: 'techs', path: ['links'], message: `the ${id} era has more than one contested link` });
-  }
+  const isEither = (path: (string | number)[], { perk, waitsFor }: { perk?: Perk; waitsFor?: string }) => {
+    if (!perk === !waitsFor) issues.push({ file: 'techs', path, message: 'needs either a perk or what it waits for' });
+  };
+  const brought = [...c.units.units, ...c.buildings.buildings, ...c.improvements.improvements].flatMap(({ unlock }) =>
+    unlock && 'tech' in unlock ? [unlock.tech] : [],
+  );
+  c.techs.techs.forEach((tech, i) => {
+    const path = ['techs', i];
+    checkBonus(path, tech);
+    if (tech.buff) isEither(path, tech);
+    else if (tech.perk || tech.waitsFor) issues.push({ file: 'techs', path, message: 'needs a buff that says what it does' });
+    else if (!brought.includes(tech.id)) issues.push({ file: 'techs', path, message: 'gives nothing: no buff, unit, building or improvement' });
+  });
+  c.techs.links.forEach((link, i) => {
+    checkBonus(['links', i], link);
+    isEither(['links', i], link);
+  });
+  const prizes = new Set<string>();
+  c.techs.links.forEach(({ prize }, i) => {
+    if (prize && prizes.has(prize.id)) issues.push({ file: 'techs', path: ['links', i, 'prize'], message: `"${prize.id}" is used twice` });
+    if (prize) prizes.add(prize.id);
+  });
+  c.archetypes.archetypes.forEach((archetype, i) => {
+    missing('archetypes', ['archetypes', i, 'techs'], techs, 'tech', archetype.techs);
+    missing('archetypes', ['archetypes', i, 'buildings'], buildings, 'building', archetype.buildings);
+  });
   const checkUnlock = (file: FileName, path: (string | number)[], unlock?: Unlock | null) => {
     if (unlock && 'tech' in unlock) missing(file, path, techs, 'tech', [unlock.tech]);
   };
   c.units.units.forEach((unit, i) => checkUnlock('units', ['units', i, 'unlock'], unit.unlock));
+  c.buildings.buildings.forEach((building, i) => checkUnlock('buildings', ['buildings', i, 'unlock'], building.unlock));
+  c.improvements.improvements.forEach((improvement, i) => {
+    checkUnlock('improvements', ['improvements', i, 'unlock'], improvement.unlock);
+    if (improvement.over) missing('improvements', ['improvements', i, 'over'], improvements, 'improvement', [improvement.over]);
+  });
   c.governments.governments.forEach((government, i) => checkUnlock('governments', ['governments', i, 'unlock'], government.unlock));
 
   for (const id of PLACED_TERRAIN)
@@ -134,8 +161,10 @@ function checkReferences(c: ContentFiles): Issue[] {
     issues.push({ file: 'setup', path: ['defaults', 'opening'], message: `no opening called "${defaults.opening}"` });
   if (!leaders.has(defaults.leader))
     issues.push({ file: 'setup', path: ['defaults', 'leader'], message: `no leader called "${defaults.leader}"` });
-  if (defaults.rivals >= leaders.size)
-    issues.push({ file: 'setup', path: ['defaults', 'rivals'], message: 'each rival needs a leader of its own' });
+  for (const [size, { civs }] of Object.entries(c.map.sizes))
+    if (civs > leaders.size) issues.push({ file: 'map', path: ['sizes', size, 'civs'], message: 'each civ needs a leader of its own' });
+  if (!eras.has(c.rules.ending.finalEra))
+    issues.push({ file: 'rules', path: ['ending', 'finalEra'], message: `no era called "${c.rules.ending.finalEra}"` });
   c.setup.openings.forEach((opening, i) => {
     for (const id of [...opening.onStart, ...opening.nearby.flat(), ...opening.ships])
       if (!units.has(id)) issues.push({ file: 'setup', path: ['openings', i], message: `no unit called "${id}"` });

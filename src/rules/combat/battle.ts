@@ -5,6 +5,7 @@ import type { GameEvent } from '../commands.ts';
 import { distance, tilesWithin } from '../map/hex.ts';
 import { rollFor } from '../random.ts';
 import { isFor, perksOf, total } from '../research/perks.ts';
+import type { Learned } from '../research/perks.ts';
 import type { Fog } from '../sight.ts';
 import { BARBARIANS } from '../state.ts';
 import type { GameState, Unit } from '../state.ts';
@@ -14,7 +15,7 @@ import { stackLimit } from '../units/stacking.ts';
 import { canFight, learn } from '../units/veterans.ts';
 
 /** What a fight is worked out from. With fog, only what the civ can see right now can be attacked. */
-type Board = Pick<GameState, 'map' | 'cities' | 'units' | 'research'> & { fog?: Fog[] };
+type Board = Pick<GameState, 'map' | 'cities' | 'units'> & Learned & { fog?: Fog[] };
 
 /** Whether two sides fight each other. Realms are at peace until they can declare war. */
 export const atWar = (a: number, b: number) => a !== b && (a === BARBARIANS || b === BARBARIANS);
@@ -23,7 +24,7 @@ export const attackOf = (unit: Unit) =>
   canFight(unit) ? unitType(unit.type).attack + unit.veteran * content.rules.veterans.attackPerLevel : 0;
 
 /** A unit's defense where it stands, against one kind of attacker. */
-export function defenseOf(board: Pick<Board, 'cities' | 'research'>, unit: Unit, attacker: Unit): number {
+export function defenseOf(board: Pick<Board, 'cities' | 'research' | 'contested'>, unit: Unit, attacker: Unit): number {
   const { combat, veterans } = content.rules;
   const type = unitType(unit.type);
   const city = cityAt(board, unit.tile);
@@ -34,8 +35,11 @@ export function defenseOf(board: Pick<Board, 'cities' | 'research'>, unit: Unit,
     // Archers only gain from walls and rooftops.
     if (city) base = Math.max(base, combat.archerDefenseFortifiedInCity);
   } else if (fortified) bonus += combat.fortifyBonus;
-  if (fortified) base += total(perksOf(board, unit.civ, 'dig-in'), ({ who, defense }) => (isFor(who, type) ? defense : 0));
-  if (city) bonus += Math.max(0, ...workingBuildings(city).map((building) => building.defense ?? 0));
+  if (city) {
+    const walls = perksOf(board, unit.civ, 'walls');
+    const better = (id: string) => total(walls, ({ ids, share }) => (ids.includes(id) ? share : 0));
+    bonus += Math.max(0, ...workingBuildings(city).map(({ id, defense = 0 }) => (defense ? defense + better(id) : 0)));
+  }
   if (type.doubleDefenseAgainst === unitType(attacker.type).kind) base *= 2;
   return (base + unit.veteran * veterans.defensePerLevel) * (1 + bonus);
 }

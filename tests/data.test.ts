@@ -43,9 +43,9 @@ describe('the data checker', () => {
   });
 
   it('catches a link to a tech that does not exist, or between opposite faces', () => {
-    const typo = checkFiles(edited('techs', '["pottery", "ritual"]', '["potery", "ritual"]'));
+    const typo = checkFiles(edited('techs', '["pottery", "ceremonial-burial"]', '["potery", "ceremonial-burial"]'));
     expect(typo[0].message).toContain('no tech called "potery"');
-    const opposite = checkFiles(edited('techs', '["pottery", "ritual"]', '["pottery", "sailing"]'));
+    const opposite = checkFiles(edited('techs', '["pottery", "ceremonial-burial"]', '["pottery", "seafaring"]'));
     expect(opposite[0].message).toContain('not neighbouring faces');
   });
 });
@@ -53,16 +53,17 @@ describe('the data checker', () => {
 describe('the Ancient tech tree', () => {
   const ancient = content.techs.filter((t) => t.era === 'ancient');
 
-  it('has seven techs and one keystone on each face', () => {
-    for (const face of FACES) {
-      const onFace = ancient.filter((t) => t.face === face);
-      expect(onFace.map((t) => t.level)).toEqual([1, 1, 2, 2, 3, 4, 5]);
-      expect(onFace.filter((t) => t.keystone).map((t) => t.level)).toEqual([5]);
-    }
+  it('has the techs of the design doc, by face and level', () => {
+    const names = (face: string) => ancient.filter((t) => t.face === face).map((t) => `${t.level} ${t.name}`);
+    expect(Object.fromEntries(FACES.map((face) => [face, names(face)]))).toEqual({
+      economic: ['1 Agriculture', '2 Pottery', '3 Masonry', '4 Irrigation', '5 Trade'],
+      military: ['1 Warrior Code', '2 Archery', '3 Bronze Working', '4 Formation Drill', '5 Fortification'],
+      logistical: ['1 The Wheel', '1 Horseback Riding', '2 Road Building', '3 Mapmaking', '4 Seafaring'],
+      cultural: ['1 Ceremonial Burial', '2 Mysticism', '3 Writing', '4 Code of Laws', '5 Calendar'],
+    });
   });
 
-  it('adds up to the same beaker total on every face', () => {
-    for (const face of FACES)
-      expect(ancient.filter((t) => t.face === face).map((t) => t.beakers)).toEqual([32, 32, 64, 64, 80, 100, 125]);
+  it('costs the same on the same level of every face', () => {
+    for (const level of [1, 2, 3, 4, 5]) expect(new Set(ancient.filter((t) => t.level === level).map((t) => t.beakers)).size).toBe(1);
   });
 });

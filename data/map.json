@@ -1,9 +1,9 @@
 {
-  "source": "Map forge (sizes, shapes, sliders, terrain mix, start spots); New game mockup (defaults). River numbers, patch sizes and what a start needs are assumed",
+  "source": "Civs in total by map size (Ken, Dec 31); Map forge (sizes, shapes, sliders, terrain mix, start spots); New game mockup (defaults). River numbers, patch sizes and what a start needs are assumed",
   "sizes": {
-    "small": { "name": "Small", "columns": 40, "rows": 26 },
-    "medium": { "name": "Medium", "columns": 56, "rows": 36 },
-    "large": { "name": "Large", "columns": 74, "rows": 48 }
+    "small": { "name": "Small", "columns": 40, "rows": 26, "civs": 3 },
+    "medium": { "name": "Standard", "columns": 56, "rows": 36, "civs": 4 },
+    "large": { "name": "Large", "columns": 74, "rows": 48, "civs": 5 }
   },
   "shapes": {
     "continents": { "name": "Continents", "detail": 2.1, "warp": 1.2, "edgeStart": 0.62, "edgeDrop": 1.1 },

@@ -18,7 +18,7 @@ const field = () => drawn('ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg', 'g
 const at = (row: number, column: number) => row * 9 + column;
 const HOME = at(2, 4);
 /** Two realms that know nothing yet. */
-const PLAIN = { research: [knowing(), knowing()] };
+const PLAIN = { contested: {}, research: [knowing(), knowing()] };
 const home = (changes: Partial<City> = {}): City => ({ ...city(HOME), ...changes });
 
 function play(state: GameState, ...commands: Command[]): { state: GameState; events: GameEvent[] } {
@@ -168,6 +168,7 @@ describe('building', () => {
 
   it('works on as many projects at once as it has slots, each up to a limit', () => {
     let state = gameOn(field(), [], [home({ size: 5, wood: 45 })]);
+    state.research[0] = knowing('pottery');
     const id = state.cities[0].id;
     for (const item of ['palisade', 'granary', 'workshop']) state = play(state, { type: 'build', city: id, item: BUILDING(item) }).state;
     const [first, second, third] = endTurn(state).state.cities[0].projects;
@@ -193,6 +194,8 @@ describe('building', () => {
     map.terrain[HOME + 1] = 'shallows';
     const port = home({ buildings: ['harbour'] });
     let state = gameOn(map, [], [port]);
+    expect(refusal(state, { type: 'build', city: port.id, item: UNIT('galley') })).toMatch(/cannot build/);
+    state.research[0] = knowing('seafaring');
     state = play(state, { type: 'build', city: port.id, item: UNIT('galley') }).state;
     state.cities[0].projects[0] = { ...state.cities[0].projects[0], ...costOf(state, 0, UNIT('galley')) };
     expect(endTurn(state).state.units).toMatchObject([{ type: 'galley', tile: HOME + 1 }]);
@@ -203,6 +206,8 @@ describe('building', () => {
   it('allows one Palace, one of each building, and nothing that waits for a tech', () => {
     const cities = [home({ buildings: ['palace', 'granary'] }), city(HOME + 3)];
     const state = gameOn(field(), [], cities);
+    expect(refusal(state, { type: 'build', city: cities[1].id, item: BUILDING('granary') })).toMatch(/cannot build/);
+    state.research[0] = knowing('pottery');
     expect(refusal(state, { type: 'build', city: cities[1].id, item: BUILDING('palace') })).toMatch(/Only one/);
     expect(refusal(state, { type: 'build', city: cities[0].id, item: BUILDING('granary') })).toMatch(/cannot build/);
     expect(refusal(state, { type: 'build', city: cities[0].id, item: UNIT('spearmen') })).toMatch(/cannot build/);
@@ -301,9 +306,9 @@ describe('workers', () => {
 
 describe('a longer game', () => {
   // Plays a whole game with a crowd of units, so it gets longer than the usual 5 seconds on a busy machine.
-  it('runs 120 turns with every city inside its limits, and rivals that grow', () => {
-    let state = newGame({ ...defaultSetup('Punt'), size: 'small' });
-    for (let turn = 0; turn < 120; turn++) {
+  it('runs until somebody wins with every city inside its limits, and rivals that grow', () => {
+    let state = newGame(defaultSetup('Punt', 'small'));
+    for (let turn = 0; turn < 200 && !state.outcome; turn++) {
       const view = playerView(state, 0);
       for (const mover of view.units.filter((u) => u.civ === 0 && u.movesLeft > 0 && !u.job)) {
         const tries: Command[] = [
@@ -330,6 +335,7 @@ describe('a longer game', () => {
         expect(Math.max(c.wood, c.ore)).toBeLessThanOrEqual(storeSize(c));
       }
     }
+    expect(state.outcome?.winner).toBeGreaterThan(0);
     const mine = state.cities.filter((c) => c.civ === 0);
     expect(mine.length).toBeGreaterThan(1);
     expect(Object.keys(state.works).length).toBeGreaterThan(5);

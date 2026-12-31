@@ -9,7 +9,7 @@ const STARTABLE = new Set(['grassland', 'plains', 'forest', 'hills']);
 
 /** Tiles a city founded on the start spot could work. */
 const inReach = (map: GameMap, start: number) => tilesWithin(map, start, content.rules.cities.radius).filter((t) => t !== start);
-const countOf = (map: GameMap, tiles: number[], kinds: string[]) => tiles.filter((t) => kinds.includes(map.terrain[t])).length;
+const countOf = (map: GameMap, tiles: readonly number[], kinds: string[]) => tiles.filter((t) => kinds.includes(map.terrain[t])).length;
 
 /** Good, well spaced start spots, best first. A cramped map may give fewer than asked for. */
 export function pickStarts(map: GameMap, count: number): number[] {

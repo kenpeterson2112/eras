@@ -5,7 +5,6 @@ import { neighbours } from '../map/hex.ts';
 import { isLand, riverBetween } from '../map/map.ts';
 import type { GameMap } from '../map/map.ts';
 import type { Fog } from '../sight.ts';
-import { isFor, perksOf, total } from '../research/perks.ts';
 import type { GameState, Unit } from '../state.ts';
 import { stackLimit } from './stacking.ts';
 
@@ -43,13 +42,6 @@ export const shipWithRoom = ({ units }: Pick<Board, 'units'>, civ: number, tile:
     (ship) =>
       ship.tile === tile && ship.civ === civ && units.filter((u) => u.aboard === ship.id).length < (unitType(ship.type).carries ?? 0),
   );
-
-/** The moves a unit begins a turn with where it stands. */
-export function movesFor(board: Pick<GameState, 'cities' | 'works' | 'research'>, unit: Unit): number {
-  const type = unitType(unit.type);
-  if (type.domain !== 'land' || !hasRoad(board, unit.tile)) return type.moves;
-  return type.moves + total(perksOf(board, unit.civ, 'road-start'), ({ who, moves }) => (isFor(who, type) ? moves : 0));
-}
 
 /** Moves needed to step from one tile to the next. A road carries over any terrain or river. */
 export function stepCost(board: Board, type: UnitType, from: number, to: number): number {

@@ -1,9 +1,11 @@
 import { content } from '../rules/content/index.ts';
 import type { MapShape, MapSize } from '../rules/content/index.ts';
+import { rivalsOn } from '../rules/new-game.ts';
 import type { Setup } from '../rules/state.ts';
 import { Choice } from './Choice.tsx';
 import { Sunset } from './Sunset.tsx';
 import { randomSeed } from './seed.ts';
+import { count } from './words.ts';
 
 interface Props {
   setup: Setup;
@@ -16,7 +18,6 @@ interface Props {
 const named = <K extends string>(rows: Record<K, { name: string }>) =>
   (Object.keys(rows) as K[]).map((id) => ({ id, name: rows[id].name }));
 const { map, leaders, setup: options } = content;
-const rivalCounts = leaders.slice(1).map((_, i) => ({ id: String(i + 1), name: String(i + 1) }));
 
 const titled = <K extends string>(ids: Record<K, unknown>) =>
   (Object.keys(ids) as K[]).map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
@@ -66,7 +67,8 @@ export function SetupScreen({ setup, onChange, onBack, onPreview, onBegin }: Pro
         </section>
         <section className="window">
           <h2>World</h2>
-          <Choice<MapSize> label="Map size" options={named(map.sizes)} value={setup.size} onChange={(size) => set({ size })} />
+          <Choice<MapSize> label="Map size" options={named(map.sizes)} value={setup.size} onChange={(size) => set({ size, rivals: rivalsOn(size) })} />
+          <p className="hint">{setup.rivals + 1} realms in all: yours and {count(setup.rivals, 'rival')}.</p>
           <Choice<MapShape> label="Land shape" options={named(map.shapes)} value={setup.shape} onChange={(shape) => set({ shape })} />
           <label className="field">
             <span className="field-name">Land: {setup.landPercent}%</span>
@@ -113,7 +115,6 @@ export function SetupScreen({ setup, onChange, onBack, onPreview, onBegin }: Pro
         </section>
         <section className="window">
           <h2>Start</h2>
-          <Choice label="Rivals" options={rivalCounts} value={String(setup.rivals)} onChange={(n) => set({ rivals: Number(n) })} />
           <Choice label="Opening" options={options.openings} value={setup.opening} onChange={(id) => set({ opening: id })} />
           <p className="hint">{opening?.about}</p>
           <Choice label="Discovery huts" options={HUTS_NAMES} value={setup.huts} onChange={(huts) => set({ huts })} />

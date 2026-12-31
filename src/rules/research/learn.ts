@@ -1,9 +1,9 @@
 import type { GameEvent } from '../commands.ts';
 import { content, techType } from '../content/index.ts';
 import type { GameState, Research } from '../state.ts';
-import { canLearn, eraOfLink, linkOf } from './tree.ts';
+import { canLearn, linkOf } from './tree.ts';
 
-export const nothingKnown = (): Research => ({ known: [], queue: [], spent: {}, saved: {}, spare: 0 });
+export const nothingKnown = (): Research => ({ known: [], queue: [], spent: {}, saved: {}, places: {}, spare: 0 });
 
 /** Beakers a realm still needs for a tech. */
 export const beakersLeft = ({ spent, saved }: Research, tech: string) =>
@@ -44,11 +44,15 @@ export function tidyQueue(research: Research, era: string, queue: string[]): str
 function discover(state: GameState, civ: number, tech: string): GameEvent {
   const { catchUpPerDiscovery, catchUpCap } = content.rules.research;
   const { beakers } = techType(tech);
+  const place = 1 + state.research.filter(({ known }) => known.includes(tech)).length;
   state.research = state.research.map((research, id) => {
     if (id === civ) {
       const { [tech]: _, ...spent } = research.spent;
       const { [tech]: __, ...saved } = research.saved;
-      return { ...research, known: [...research.known, tech], queue: research.queue.filter((other) => other !== tech), spent, saved };
+      return {
+        ...research, known: [...research.known, tech], queue: research.queue.filter((other) => other !== tech),
+        spent, saved, places: { ...research.places, [tech]: place },
+      };
     }
     if (research.known.includes(tech)) return research;
     const before = research.saved[tech] ?? 0;
@@ -58,9 +62,9 @@ function discover(state: GameState, civ: number, tech: string): GameEvent {
   const { known, queue } = state.research[civ];
   const link = linkOf(tech);
   const complete = !!link?.techs.every((other) => known.includes(other));
-  const first = complete && !!link!.contested && !(eraOfLink(link!) in state.contested);
-  if (first) state.contested = { ...state.contested, [eraOfLink(link!)]: civ };
-  return { type: 'discovered', civ, tech, next: queue[0], link: complete ? link!.techs : undefined, first };
+  const prize = complete && link!.prize && !(link!.prize.id in state.contested) ? link!.prize.id : undefined;
+  if (prize) state.contested = { ...state.contested, [prize]: civ };
+  return { type: 'discovered', civ, tech, place, next: queue[0], link: complete ? link!.techs : undefined, prize };
 }
 
 /** Puts beakers into what a realm is researching. What is left over goes to the next tech in line, or is kept for it. Changes `state`. */
