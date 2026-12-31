@@ -62,9 +62,26 @@ Change any of these in `data/` if they are wrong.
 ## Decided while playing
 
 - Only scouts can enter mountains (Dec 30). Which units may enter a terrain is `onlyFor` in `terrain.json`.
+- Units take turns by themselves, oldest first. When one is done or put away, the next that can move is picked and
+  the map centres on it. Units told to stay or busy working are skipped. Stage 4 should skip fortified units too.
+- City names and unit badges stay on their own tile and never catch a tap, so the tile behind is always free.
+- The city screen is a low panel, a third of a phone's height at most, and the rest of the screen shows the city's land.
+  Buildings that do nothing yet are kept off its list until the stage that gives them a use.
 - Workers cannot enter mountains, so a mountain gives 3 ore at most early on. Engineers can improve them in a later era.
 - Idea for stage 7: place some strategic and luxury resources on mountains.
 - A start spot needs room around it that can be reached without crossing mountains.
+
+## Idea for later: zooming into a city
+
+Not started. The wish is to zoom from the whole map right down into a city where each building can be seen,
+and back out, with no cut. The city panel already lies over the live map, so this can grow out of it:
+
+- Let the camera come closer than it does now, and lower, when it is over a city. Crossing a set distance opens
+  the city panel, and zooming back out past it closes the panel.
+- Give each building in `buildings.json` its own model and a fixed plot in the city, so a new Granary appears
+  where it was built. The houses fill in around the plots.
+- Build the detailed city only when the camera gets near, and fade it in over the simple one, so the far view stays fast.
+- Tile numbers fade out as the camera closes in. Projects under way could show as scaffolding.
 
 ## Rules by stage
 

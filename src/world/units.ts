@@ -27,7 +27,8 @@ export function stacksIn(view: PlayerView): Stack[] {
 }
 
 const SIZE = 1.45;
-const SECONDS_PER_TILE = 0.32;
+/** How long a unit takes to walk one tile on screen. */
+export const SECONDS_PER_TILE = 0.32;
 
 /** A unit on its way from tile to tile. */
 interface Walker {
