@@ -1,5 +1,6 @@
 import { content, leaderOf, terrainType, unitType } from '../content/index.ts';
 import { distance } from '../map/hex.ts';
+import { isLand } from '../map/map.ts';
 import type { GameState, Unit } from '../state.ts';
 import { landOwners } from './land.ts';
 
@@ -9,6 +10,7 @@ export function whyNotFound(board: Pick<GameState, 'map' | 'cities'>, unit: Unit
   if (!unitType(unit.type).foundsCities) return `${unitType(unit.type).name} cannot found a city.`;
   if (unit.movesLeft <= 0) return 'No moves left. Found the city next turn.';
   const terrain = board.map.terrain[unit.tile];
+  if (!isLand(board.map, unit.tile)) return 'A city needs land under it.';
   if (cannotFoundOn.includes(terrain)) return `A city cannot stand on ${terrainType(terrain).name.toLowerCase()}.`;
   if (board.cities.some((city) => distance(board.map, city.tile, unit.tile) < closestTogether))
     return `Too close: cities stand at least ${closestTogether} tiles apart.`;

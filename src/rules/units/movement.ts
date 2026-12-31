@@ -22,6 +22,13 @@ export function canStandOn(map: GameMap, type: UnitType, tile: number, known = (
 /** Whether a road runs through a tile. Every city has roads to its gates. */
 export const hasRoad = (board: Pick<Board, 'cities' | 'works'>, tile: number) => !!board.works[tile]?.road || !!cityAt(board, tile);
 
+/** A ship of this civ on a tile with room for one more, if there is one. */
+export const shipWithRoom = ({ units }: Pick<Board, 'units'>, civ: number, tile: number): Unit | undefined =>
+  units.find(
+    (ship) =>
+      ship.tile === tile && ship.civ === civ && units.filter((u) => u.aboard === ship.id).length < (unitType(ship.type).carries ?? 0),
+  );
+
 /** Moves needed to step from one tile to the next. A road carries over any terrain or river. */
 export function stepCost(board: Board, type: UnitType, from: number, to: number): number {
   const { map } = board;
@@ -41,8 +48,12 @@ export function stepRule(board: Board, unit: Unit): (from: number, to: number, l
   const enemies = new Set(board.units.filter((other) => other.civ !== unit.civ).map((other) => other.tile));
   return (from, to, left) => {
     const city = cityAt(board, to);
-    if (left <= 0 || !known(to) || !canStandOn(map, type, to, known)) return null;
+    if (left <= 0 || !known(to)) return null;
     if (enemies.has(to) || (city && city.civ !== unit.civ)) return null;
+    const boards = type.domain === 'land' && !isLand(map, to);
+    if (boards ? !shipWithRoom(board, unit.civ, to) : !canStandOn(map, type, to, known)) return null;
+    // Getting on or off a ship takes the rest of the turn.
+    if (boards || (type.domain === 'land' && !isLand(map, from))) return 0;
     const cost = stepCost(board, type, from, to);
     if (cost > left && !(from === start && rested && firstStepAlwaysAllowed)) return null;
     const stopped = enemyNeighbourEndsMove && neighbours(map, to).some((n) => enemies.has(n));
@@ -77,7 +88,9 @@ function explore(board: Board, unit: Unit): Map<number, Leg> {
 
 /** Passing through a full stack is fine; stopping there is not. */
 function hasRoom(board: Board, unit: Unit, tile: number): boolean {
-  const friends = board.units.filter((u) => u.tile === tile && u.civ === unit.civ && u.id !== unit.id);
+  // Whoever is aboard a ship takes no room on the water, and the step onto it has already found them a place.
+  if (unitType(unit.type).domain === 'land' && !isLand(board.map, tile)) return true;
+  const friends = board.units.filter((u) => u.tile === tile && u.civ === unit.civ && u.id !== unit.id && u.aboard === undefined);
   return friends.length < stackLimit(board, tile, unit.civ);
 }
 

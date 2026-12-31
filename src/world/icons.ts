@@ -1,3 +1,7 @@
+/** Barbarians fly no civ's colour. */
+const WILD = '#c4ab8a';
+export const colorOf = (colors: string[], civ: number) => colors[civ] ?? WILD;
+
 /** A small picture for each kind of unit, as an SVG path in a 24 by 24 box. */
 const ICONS: Record<string, string> = {
   civilian: 'M3 14V8q9-6 18 0v6zM7 15a3 3 0 1 0 .01 0zM17 15a3 3 0 1 0 .01 0z',

@@ -1,13 +1,18 @@
 import { storeSize, whyNotBuild } from './cities/build.ts';
+import { repairGold } from './cities/buildings.ts';
 import { whyNotFound } from './cities/found.ts';
 import { workable } from './cities/yields.ts';
-import { content } from './content/index.ts';
-import type { Focus } from './content/index.ts';
+import { attack, whyNotAttack } from './combat/battle.ts';
+import { content, unitType } from './content/index.ts';
+import type { Focus, Gift } from './content/index.ts';
 import { addCity } from './create.ts';
 import { lookAround, playerView } from './sight.ts';
-import type { City, GameState, Item } from './state.ts';
+import type { City, GameState, Item, Unit } from './state.ts';
 import { endTurn } from './turn.ts';
-import { pathTo, stepRule } from './units/movement.ts';
+import { isLand } from './map/map.ts';
+import { arrive } from './units/arrive.ts';
+import { pathTo, shipWithRoom, stepRule } from './units/movement.ts';
+import { canFight } from './units/veterans.ts';
 import { whyNotImprove } from './units/workers.ts';
 
 /** Everything a player can do. People, computer rivals and simulations all send these. */
@@ -18,13 +23,22 @@ export type Command =
   | { type: 'improve'; unit: number; improvement: string }
   /** Leaves a unit where it is until it is moved. A worker on an improvement works it. */
   | { type: 'stay'; unit: number }
+  /** Digs a fighter in for a better defense, until it moves or attacks. */
+  | { type: 'fortify'; unit: number }
+  /** Attacks whoever defends a tile, or shoots at them. */
+  | { type: 'attack'; unit: number; tile: number }
   | { type: 'build'; city: number; item: Item }
   | { type: 'cancel-build'; city: number; index: number }
   | { type: 'build-first'; city: number; index: number }
+  /** Mends a damaged building at once, for gold. */
+  | { type: 'repair'; city: number; building: string }
   | { type: 'focus'; city: number; focus: Focus }
   /** Tells a citizen to work a tile, or lets them choose again if they were already told. */
   | { type: 'pin'; city: number; tile: number }
   | { type: 'end-turn' };
+
+/** One of the two in a fight, which may not have lived through it. */
+export type Fighter = Pick<Unit, 'id' | 'civ' | 'type'>;
 
 /** What a command did, for screens to show. */
 export type GameEvent =
@@ -34,6 +48,12 @@ export type GameEvent =
   | { type: 'built'; civ: number; city: number; item: Item }
   | { type: 'resized'; civ: number; city: number; size: number; grew: boolean }
   | { type: 'improved'; civ: number; tile: number; improvement: string; levelled: boolean }
+  | { type: 'battle'; attacker: Fighter; defender: Fighter; tile: number; won: boolean; promoted: boolean }
+  | { type: 'shot'; attacker: Fighter; defender: Fighter; tile: number; damage: number; promoted: boolean }
+  | { type: 'hut-opened'; civ: number; tile: number; gift: Gift; gold?: number; unit?: string; city?: number }
+  | { type: 'camp-cleared'; civ: number; unit: number; tile: number; gold: number; promoted: boolean }
+  /** Raiders reached a city with nobody to defend it. */
+  | { type: 'robbed'; civ: number; city: number; wood: number; ore: number; lost: number; building?: string }
   | { type: 'turn-began'; civ: number; turn: number };
 
 export type Result = { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string };
@@ -45,10 +65,12 @@ export function applyCommand(state: GameState, civ: number, command: Command): R
     ...state,
     civs: state.civs.map((c) => ({ ...c })),
     cities: state.cities.map((c) => ({
-      ...c, pins: [...c.pins], buildings: [...c.buildings], projects: c.projects.map((p) => ({ ...p })),
+      ...c, pins: [...c.pins], buildings: [...c.buildings], damaged: [...c.damaged], projects: c.projects.map((p) => ({ ...p })),
     })),
     units: state.units.map((u) => ({ ...u })),
     works: { ...state.works },
+    huts: [...state.huts],
+    camps: [...state.camps],
     history: [...state.history, { civ, command }],
   };
   const outcome = run(next, civ, command);
@@ -86,6 +108,21 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
     unit.job = 'stay';
     return [];
   }
+  if (command.type === 'fortify') {
+    const { name, domain } = unitType(unit.type);
+    if (!canFight(unit) || domain !== 'land' || unit.aboard !== undefined) return `${name} cannot fortify here.`;
+    if (unit.movesLeft <= 0) return 'No moves left. Fortify next turn.';
+    unit.job = 'fortify';
+    unit.movesLeft = 0;
+    return [];
+  }
+  if (command.type === 'attack') {
+    const reason = whyNotAttack(playerView(state, civ), unit, command.tile);
+    if (reason) return reason;
+    const events = attack(state, unit, command.tile);
+    lookAround(state, civ);
+    return events;
+  }
 
   // Planned from what the player can see, then walked through what is really there. A move cut short
   // never ends on a full stack, because the units on it would have seen what is beside them.
@@ -93,16 +130,25 @@ function run(state: GameState, civ: number, command: Command): GameEvent[] | str
   if (!plan) return 'That unit cannot get there this turn.';
   const step = stepRule(state, { ...unit });
   const walked = [unit.tile];
+  const found: GameEvent[] = [];
   delete unit.job;
   for (const to of plan) {
     const left = step(unit.tile, to, unit.movesLeft);
     if (left === null) break;
+    const ship = unitType(unit.type).domain === 'land' && !isLand(state.map, to) ? shipWithRoom(state, civ, to) : undefined;
     unit.tile = to;
     unit.movesLeft = left;
+    // Whoever is on a ship waits there until told to go ashore.
+    if (ship) {
+      unit.aboard = ship.id;
+      unit.job = 'stay';
+    } else delete unit.aboard;
+    for (const passenger of state.units) if (passenger.aboard === unit.id) passenger.tile = to;
+    found.push(...arrive(state, unit));
     walked.push(to);
     lookAround(state, civ);
   }
-  return [{ type: 'moved', unit: unit.id, path: walked, stopped: unit.tile !== command.to }];
+  return [{ type: 'moved', unit: unit.id, path: walked, stopped: unit.tile !== command.to }, ...found];
 }
 
 /** Orders for a city. Changes it, or returns the reason it is not allowed. */
@@ -112,6 +158,14 @@ function manage(state: GameState, city: City, command: Extract<Command, { city: 
     const reason = whyNotBuild(state, city, { kind, id });
     if (reason) return reason;
     city.projects.push({ kind, id, wood: 0, ore: 0 });
+  } else if (command.type === 'repair') {
+    if (!city.damaged.includes(command.building)) return 'That does not need repairs.';
+    const owner = state.civs[city.civ];
+    const price = repairGold(command.building);
+    if (owner.gold < price) return `That takes ${price} gold, and you have ${owner.gold}.`;
+    owner.gold -= price;
+    city.damaged = city.damaged.filter((id) => id !== command.building);
+    city.projects = city.projects.filter((project) => project.kind !== 'repair' || project.id !== command.building);
   } else if (command.type === 'focus') {
     if (!(command.focus in content.rules.citizens.focus)) return 'Citizens cannot favour that.';
     city.focus = command.focus;

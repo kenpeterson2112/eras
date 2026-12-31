@@ -1,4 +1,4 @@
-import { ball, box, cylinder, gable, model, place } from './kit.ts';
+import { ball, box, cone, cylinder, gable, model, place } from './kit.ts';
 import type { Part } from './kit.ts';
 
 const WOOD = '#6b4526';
@@ -22,6 +22,27 @@ export const mineHead = model([
   // A cart of ore.
   [box(0.09, 0.05, 0.12), WOOD, place(0.03, 0.03, 0.22)],
   [ball(0.045), '#c17f3f', place(0.03, 0.08, 0.22)],
+]);
+
+/** A round hut with a thatched roof, and a totem that catches the eye. */
+export const discoveryHut = model([
+  [cylinder(0.16, 0.17, 0.13, 10), '#c79a63'],
+  [cone(0.24, 0.2, 10), '#d8b659', place(0, 0.12, 0)],
+  [box(0.07, 0.1, 0.03), '#3a2415', place(0, 0, 0.16)],
+  [cylinder(0.018, 0.022, 0.42, 6), WOOD, place(0.27, 0, 0.1)],
+  [ball(0.045), '#3cc4c9', place(0.27, 0.42, 0.1)],
+  [box(0.13, 0.03, 0.03), '#e2673a', place(0.27, 0.32, 0.1)],
+]);
+
+/** Hide tents round a fire, behind sharpened stakes. */
+export const barbarianCamp = model([
+  ...[[-0.24, -0.05, 0.2], [0.2, -0.14, 0.17]].map(([x, z, r]): Part => [cone(r, r * 1.5, 6), '#7a5236', place(x, 0, z)]),
+  ...[[-0.24, -0.05], [0.2, -0.14]].map(([x, z]): Part => [cylinder(0.008, 0.008, 0.36, 4), WOOD, place(x, 0, z)]),
+  [cone(0.05, 0.13, 6), '#ff9a2e', place(0.02, 0, 0.12)],
+  [cylinder(0.08, 0.09, 0.025, 8), '#3b3330', place(0.02, 0, 0.12)],
+  ...[-0.42, -0.3, -0.18, 0.18, 0.3, 0.42].map((x): Part => [cone(0.022, 0.2, 5), PALE, place(x, 0, 0.27 - Math.abs(x) * 0.4)]),
+  [cylinder(0.012, 0.012, 0.6, 5), WOOD, place(0, 0, -0.2)],
+  [box(0.17, 0.12, 0.012), '#c8321f', place(0.09, 0.46, -0.2)],
 ]);
 
 /** Lies along z, from bank to bank. */

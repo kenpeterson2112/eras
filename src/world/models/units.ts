@@ -93,10 +93,42 @@ const galley = (civ: string): Part[] => [
     ),
   ),
 ];
+/** Riders, leaning into it. */
+const horsemen = (civ: string): Part[] =>
+  [[0, 0.17], [-0.24, -0.1], [0.24, -0.1]].flatMap(([x, z], i): Part[] => {
+    const coat = ['#7a4a2c', '#8f5f3a', '#5f3a25'][i];
+    return [
+      [box(0.085, 0.1, 0.25), coat, place(x, 0.12, z)],
+      [box(0.05, 0.15, 0.06), coat, place(x, 0.18, z + 0.13)],
+      [box(0.045, 0.05, 0.11), coat, place(x, 0.3, z + 0.17)],
+      [box(0.018, 0.12, 0.05), '#2e2018', place(x, 0.22, z + 0.1)],
+      [box(0.02, 0.13, 0.03), '#2e2018', place(x, 0.07, z - 0.14)],
+      ...[-1, 1].flatMap((s) => [-0.09, 0.09].map((d): Part => [box(0.024, 0.13, 0.024), coat, place(x + s * 0.03, 0, z + d)])),
+      [cylinder(0.032, 0.05, 0.14, 7), civ, place(x, 0.21, z - 0.02)],
+      [ball(0.04), SKIN, place(x, 0.38, z - 0.02)],
+      [cylinder(0.007, 0.007, 0.36, 5), WOOD, place(x + 0.07, 0.16, z)],
+      [cone(0.018, 0.06, 5), BRONZE, place(x + 0.07, 0.52, z)],
+    ];
+  });
+const trebuchet = (civ: string): Part[] => [
+  ...[-1, 1].flatMap((s): Part[] => [
+    [box(0.04, 0.04, 0.56), WOOD, place(s * 0.13, 0.05, 0)],
+    [box(0.03, 0.42, 0.03).rotateX(0.38), '#7d5433', place(s * 0.13, 0.07, -0.15)],
+    [box(0.03, 0.42, 0.03).rotateX(-0.38), '#7d5433', place(s * 0.13, 0.07, 0.15)],
+    ...[-0.2, 0.2].map((z): Part => [wheel(), '#4a2f1a', place(s * 0.17, 0.075, z)]),
+  ]),
+  [box(0.3, 0.035, 0.035), WOOD, place(0, 0.44, 0)],
+  // The long arm, with its weight at the front.
+  [box(0.035, 0.035, 0.78).rotateX(0.75), '#9a6b3c', place(0, 0.53, -0.12)],
+  [box(0.15, 0.13, 0.13), '#5a5450', place(0, 0.2, 0.17)],
+  [ball(0.045), '#8a8178', place(0, 0.82, -0.4)],
+  [box(0.27, 0.05, 0.012), civ, place(0, 0.4, 0.03)],
+  ...person(0.32, 0.1, -0.4, civ),
+];
 /** Soldiers with spears, for units that have no model of their own yet. */
 const troop = (civ: string): Part[] => [[0, 0.16], [-0.22, -0.06], [0.22, -0.06]].flatMap(([x, z]) => person(x, z, 0, civ, spear));
 
-const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley };
+const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley, horsemen, trebuchet };
 
 const built = new Map<string, BufferGeometry>();
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { whyNotFound } from '../rules/cities/found.ts';
 import { workable, workedTiles, yieldFor } from '../rules/cities/yields.ts';
+import { defenderOn, shotLimit, targetsOf, whyNotAttack, winChance } from '../rules/combat/battle.ts';
 import type { Command } from '../rules/commands.ts';
 import { content, improvementType, leaderOf, unitType } from '../rules/content/index.ts';
 import type { GameMap } from '../rules/map/map.ts';
@@ -9,6 +10,7 @@ import type { PlayerView } from '../rules/sight.ts';
 import type { City, Setup, Unit } from '../rules/state.ts';
 import { reachable } from '../rules/units/movement.ts';
 import { nextWaiting, waitingUnits } from '../rules/units/waiting.ts';
+import { canFight } from '../rules/units/veterans.ts';
 import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
 import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
@@ -18,7 +20,7 @@ import { TilePanel } from './TilePanel.tsx';
 import { PLAYER } from './useGame.ts';
 import type { Playing } from './useGame.ts';
 import { ViewControls } from './ViewControls.tsx';
-import { count, describe } from './words.ts';
+import { count, describe, percent } from './words.ts';
 import { WorldCanvas } from './WorldCanvas.tsx';
 
 interface Props {
@@ -40,7 +42,7 @@ interface Pick {
   playing: boolean;
   tile: number;
   unit?: number;
-  /** The unit picked before this one, if it could move here. */
+  /** The unit picked before this one, if it could move here or attack. */
   mover?: number;
   /** The unit was just given an order. Once it is done for the turn, the next unit takes over. */
   ordered?: boolean;
@@ -98,6 +100,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     [view, city, worked],
   );
   const reach = useMemo(() => (unit ? [...reachable(view, unit).keys()] : worked), [view, unit, worked]);
+  const targets = useMemo(() => (unit ? targetsOf(view, unit) : NONE), [view, unit]);
   const mover = mine.find((u) => u.id === pick.mover);
 
   const choose = (to: Omit<Pick, 'map' | 'playing'>) => setPicked({ map, playing: !!game, ...to });
@@ -121,6 +124,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     if (city && notes.some((note) => note.tile === at)) return send({ type: 'pin', city: city.id, tile: at });
     const own = mine.filter((u) => u.tile === at);
     const home = myCities.find((c) => c.tile === at);
+    if (unit && targets.includes(at)) return choose({ tile: at, mover: unit.id });
     const inReach = unit !== undefined && reach.includes(at);
     // A tap on open ground moves there. A tap on your own units means them, and the panel offers the move.
     if (inReach && !own.length) move(unit.id, at);
@@ -130,12 +134,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   };
 
   const walk = playing?.events.find((event) => event.type === 'moved');
-  const spent = pick.ordered && unit && !waiting.includes(unit) ? unit.id : undefined;
+  // A unit lost in a fight hands over too.
+  const spent = pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
+  const fought = playing?.events.some((event) => event.type === 'battle' || event.type === 'shot');
   useEffect(() => {
     if (spent === undefined) return;
     // Let the player see the unit arrive first.
     const steps = walk?.unit === spent ? walk.path.length - 1 : 0;
-    const wait = setTimeout(() => goNext(spent), 300 + steps * SECONDS_PER_TILE * 1000);
+    const wait = setTimeout(() => goNext(spent), (fought ? 1300 : 300) + steps * SECONDS_PER_TILE * 1000);
     return () => clearTimeout(wait);
   }, [spent, picked, game]);
 
@@ -171,6 +177,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     unit && unitType(unit.type).improvesLand && !unit.job
       ? content.improvements.filter(({ id }) => whyNotImprove(view, unit, id) === null)
       : [];
+  const fighter = unit && canFight(unit) && unitType(unit.type).domain === 'land' ? unit : undefined;
+  const foe = mover && whyNotAttack(view, mover, tile) === null ? defenderOn(view, tile, mover) : undefined;
   const farmhand = unit && unitType(unit.type).improvesLand && view.works[unit.tile]?.improvement;
   const messages = playing?.refused ? [playing.refused] : playing ? describe(playing.events, view) : [];
 
@@ -182,6 +190,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         seed={setup.seed}
         selected={tile}
         reach={reach}
+        targets={targets}
         notes={notes}
         walk={walk}
         start={opened.current.at}
@@ -195,7 +204,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         </button>
         <div>
           <b>{game ? game.civs[PLAYER].realm : 'World preview'}</b>
-          <span>{game ? `Turn ${game.turn}, ${era?.name} era` : `Seed ${setup.seed}`}</span>
+          <span>{game ? `Turn ${game.turn}, ${era?.name} era, ${view.gold} gold` : `Seed ${setup.seed}`}</span>
         </div>
       </header>
       <ViewControls
@@ -256,7 +265,12 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                   <small>{count(turnsToImprove(view.works, unit, id), 'turn')}</small>
                 </button>
               ))}
-            {unit && !unit.job && !founder && (
+            {fighter && !fighter.job && fighter.movesLeft > 0 && (
+              <button type="button" className="button" onClick={() => order({ type: 'fortify', unit: fighter.id }, tile)}>
+                Fortify
+              </button>
+            )}
+            {unit && !unit.job && !founder && !fighter && (
               <button type="button" className="button" onClick={() => order({ type: 'stay', unit: unit.id }, tile)}>
                 {farmhand ? `Work the ${improvementType(farmhand).name.toLowerCase()}` : 'Stay here'}
               </button>
@@ -266,7 +280,13 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
                 Look inside
               </button>
             )}
-            {mover && (
+            {mover && foe && (
+              <button type="button" className="button go" onClick={() => order({ type: 'attack', unit: mover.id, tile }, tile)}>
+                {unitType(mover.type).range ? 'Shoot' : 'Attack'} with {unitType(mover.type).name}
+                <small>{unitType(mover.type).range ? `Up to ${shotLimit(foe)} damage` : `${percent(winChance(view, mover, foe))} to win`}</small>
+              </button>
+            )}
+            {mover && !foe && (
               <button type="button" className="button" onClick={() => move(mover.id, tile)}>
                 Move {unitType(mover.type).name} here
               </button>

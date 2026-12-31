@@ -5,11 +5,12 @@ import { neighbours } from '../map/hex.ts';
 import type { City, GameState, Item, Project, Unit } from '../state.ts';
 import { canStandOn } from '../units/movement.ts';
 import { stackLimit } from '../units/stacking.ts';
+import { repairCost } from './buildings.ts';
 import { touchesWater } from './yields.ts';
 import type { Yield } from './yields.ts';
 
 export const itemType = ({ kind, id }: Item) => (kind === 'unit' ? unitType(id) : buildingType(id));
-export const costOf = (item: Item): Cost => itemType(item).cost;
+export const costOf = (item: Item): Cost => (item.kind === 'repair' ? repairCost(item.id) : itemType(item).cost);
 
 const sameItem = (a: Item, b: Item) => a.kind === b.kind && a.id === b.id;
 
@@ -31,6 +32,7 @@ export function buildable(board: Pick<GameState, 'map'>, city: City): Item[] {
     ({ id, needs }) => !city.buildings.includes(id) && (needs !== 'coast' || coastal),
   );
   return [
+    ...city.damaged.map((id): Item => ({ kind: 'repair', id })),
     ...units.map(({ id }): Item => ({ kind: 'unit', id })),
     ...buildings.map(({ id }): Item => ({ kind: 'building', id })),
   ];
@@ -42,6 +44,7 @@ export function whyNotBuild(board: Pick<GameState, 'map' | 'cities'>, city: City
   if (city.projects.length >= content.rules.building.longestQueue) return 'The build list is full.';
   if (item.kind === 'unit') return null;
   if (city.projects.some((project) => sameItem(project, item))) return 'Already on the build list.';
+  if (item.kind === 'repair') return null;
   const elsewhere = (other: City) => other.buildings.includes(item.id) || other.projects.some((p) => sameItem(p, item));
   const holder = board.cities.find((other) => other.civ === city.civ && elsewhere(other));
   return buildingType(item.id).limit === 'one-per-civ' && holder ? `Only one for each realm, and ${holder.name} has it.` : null;
@@ -79,8 +82,9 @@ export function construct(state: GameState, city: City, made: Yield): { item: It
   for (const project of active) {
     if (!isPaid(project) || needsCitizens(project, city)) continue;
     const item: Item = { kind: project.kind, id: project.id };
-    if (item.kind === 'building') {
-      city.buildings.push(item.id);
+    if (item.kind !== 'unit') {
+      if (item.kind === 'building') city.buildings.push(item.id);
+      else city.damaged = city.damaged.filter((id) => id !== item.id);
       finished.push({ item });
     } else {
       const tile = roomFor(state, city, item.id);
@@ -101,7 +105,7 @@ function roomFor(state: GameState, city: City, id: string): number | null {
   const type = unitType(id);
   const spots = type.domain === 'land' ? [city.tile] : neighbours(state.map, city.tile).filter((t) => canStandOn(state.map, type, t));
   const free = spots.find((tile) => {
-    const there = state.units.filter((unit) => unit.tile === tile);
+    const there = state.units.filter((unit) => unit.tile === tile && unit.aboard === undefined);
     return there.every((unit) => unit.civ === city.civ) && there.length < stackLimit(state, tile, city.civ);
   });
   return free ?? null;

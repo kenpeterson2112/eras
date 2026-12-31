@@ -7,7 +7,9 @@
     "moisture": 0,
     "leader": "hatshepsut",
     "rivals": 3,
-    "opening": "settlers"
+    "opening": "settlers",
+    "huts": "normal",
+    "barbarians": "normal"
   },
   "openings": [
     {

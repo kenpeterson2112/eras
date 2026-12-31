@@ -1,12 +1,13 @@
 import type { CSSProperties } from 'react';
-import { buildable, buildSlots, costOf, itemType, nextSlotAt, storeSize, turnsLeft, whyNotBuild } from '../rules/cities/build.ts';
+import { buildable, buildSlots, costOf, nextSlotAt, storeSize, turnsLeft, whyNotBuild } from '../rules/cities/build.ts';
+import { repairGold } from '../rules/cities/buildings.ts';
 import { eats, foodBox, isFullGrown, turnsToGrow } from '../rules/cities/growth.ts';
 import { cityYield } from '../rules/cities/yields.ts';
 import type { Command } from '../rules/commands.ts';
 import { buildingType, unitType } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import type { City, Item } from '../rules/state.ts';
-import { count, list, strength } from './words.ts';
+import { count, itemName, list, strength } from './words.ts';
 
 interface Props {
   view: PlayerView;
@@ -33,6 +34,7 @@ function IconButton({ label, path, onClick }: { label: string; path: string; onC
 
 /** What an item is good for, in a few words. */
 function about(item: Item): string {
+  if (item.kind === 'repair') return 'Does nothing until mended';
   if (item.kind === 'building') return buildingType(item.id).effect;
   const { citizens, foundsCities, improvesLand, sight } = unitType(item.id);
   if (foundsCities) return list(['New city', !!citizens && `uses ${count(citizens, 'citizen')}`]);
@@ -40,8 +42,8 @@ function about(item: Item): string {
   return strength(item.id) || `Explores, sees ${sight} tiles`;
 }
 
-/** Growing the realm first, then the city, then the army. */
-const rank = ({ kind, id }: Item) => (kind === 'building' ? 1 : unitType(id).foundsCities || unitType(id).improvesLand ? 0 : 2);
+/** Repairs, then growing the realm first, then the city, then the army. */
+const rank = ({ kind, id }: Item) => (kind === 'repair' ? -1 : kind === 'building' ? 1 : unitType(id).foundsCities || unitType(id).improvesLand ? 0 : 2);
 
 /** Inside one of the player's cities: a low panel, so the city and its land fill the rest of the screen. */
 export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) {
@@ -81,7 +83,7 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
       <header>
         <b className="size" aria-label={`Size ${city.size}`}>{city.size}</b>
         <h2>{city.name}</h2>
-        <small>{list(city.buildings.map((id) => buildingType(id).name))}</small>
+        <small>{list(city.buildings.map((id) => `${buildingType(id).name}${city.damaged.includes(id) ? ' (damaged)' : ''}`))}</small>
         {onNext && <IconButton label="Next city" path={NEXT} onClick={onNext} />}
         <IconButton label="Close" path={CROSS} onClick={onClose} />
       </header>
@@ -110,13 +112,13 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
       <div className="strip queue">
         {city.projects.map((project, i) => {
           const cost = costOf(project);
-          const { name } = itemType(project);
+          const name = itemName(project);
           const takes = project.kind === 'unit' ? (unitType(project.id).citizens ?? 0) : 0;
           const turns = waits[i];
           const when = turns === null ? 'Too little made' : takes >= city.size ? `Needs size ${takes + 1}` : count(turns, 'turn');
           return (
             <div
-              key={`${project.id} ${i}`}
+              key={`${project.kind} ${project.id} ${i}`}
               className={i < slots ? 'project' : 'project later'}
               style={fill((project.wood + project.ore) / (cost.wood + cost.ore))}
             >
@@ -138,12 +140,26 @@ export function CityPanel({ view, city, worked, send, onClose, onNext }: Props) 
       </div>
 
       <div className="strip">
+        {city.damaged
+          .filter((id) => repairGold(id) <= view.gold)
+          .map((id) => (
+            <button key={id} type="button" className="build-item" onClick={() => send({ type: 'repair', city: city.id, building: id })}>
+              <span>
+                <b>Repair {buildingType(id).name}</b>
+                <em>Now</em>
+              </span>
+              <span className="costs">
+                <i className="gold">{repairGold(id)}</i>
+                <small>gold, of our {view.gold}</small>
+              </span>
+            </button>
+          ))}
         {items.map((item) => {
-          const { name } = itemType(item);
+          const name = itemName(item);
           const { wood, ore } = costOf(item);
           const turns = turnsLeft({ ...city, projects: [...city.projects, { ...item, wood: 0, ore: 0 }] }, made).at(-1);
           return (
-            <button key={item.id} type="button" className="build-item" onClick={() => send({ type: 'build', city: city.id, item })}>
+            <button key={`${item.kind} ${item.id}`} type="button" className="build-item" onClick={() => send({ type: 'build', city: city.id, item })}>
               <span>
                 <b>{name}</b>
                 <em>{turns ? count(turns, 'turn') : 'Very long'}</em>

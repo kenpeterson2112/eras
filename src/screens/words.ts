@@ -1,8 +1,10 @@
 import { itemType } from '../rules/cities/build.ts';
 import type { Yield } from '../rules/cities/yields.ts';
 import type { GameEvent } from '../rules/commands.ts';
-import { improvementType, unitType } from '../rules/content/index.ts';
+import { buildingType, content, improvementType, unitType } from '../rules/content/index.ts';
 import type { PlayerView } from '../rules/sight.ts';
+import { BARBARIANS } from '../rules/state.ts';
+import type { Item } from '../rules/state.ts';
 
 export const list = (items: (string | false | undefined | null)[]) => items.filter(Boolean).join(', ');
 export const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -11,30 +13,81 @@ export const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}
 export const amounts = ({ food = 0, wood = 0, ore = 0 }: Partial<Yield>) =>
   list([food > 0 && `${food} food`, wood > 0 && `${wood} wood`, ore > 0 && `${ore} ore`]) || 'Nothing';
 
-/** Attack and defense, for units whose numbers are settled. */
-export function strength(type: string): string {
+export const percent = (share: number) => `${Math.round(share * 100)}%`;
+/** A choice of words, for saying the same thing in the plural. */
+const verb = (type: string, one: string, many: string) => (unitType(type).name.endsWith('s') ? many : one);
+
+export const itemName = (item: Item) => (item.kind === 'repair' ? `Repair ${itemType(item).name}` : itemType(item).name);
+
+/** Attack and defense, with what veterans add. */
+export function strength(type: string, veteran = 0): string {
   const { attack, defense } = unitType(type);
-  return attack === null || defense === null ? '' : `Attack ${attack}, defense ${defense}`;
+  const { attackPerLevel, defensePerLevel } = content.rules.veterans;
+  const more = attack > 0 ? veteran : 0;
+  return `Attack ${attack + more * attackPerLevel}, defense ${defense + more * defensePerLevel}`;
 }
 
 const MOST_MESSAGES = 4;
 
-/** What just happened to the player, most useful first. Rivals' business stays theirs. */
+/** What a fight came to, from the player's side, or nothing if it was not theirs. */
+function report(event: Extract<GameEvent, { type: 'battle' | 'shot' }>, civ: number): string[] {
+  const { attacker, defender, promoted } = event;
+  if (attacker.civ !== civ && defender.civ !== civ) return [];
+  const mine = attacker.civ === civ ? attacker : defender;
+  const other = mine === attacker ? defender : attacker;
+  const we = `Our ${unitType(mine.type).name.toLowerCase()}`;
+  const they = `${other.civ === BARBARIANS ? 'barbarian ' : ''}${unitType(other.type).name.toLowerCase()}`;
+  if (event.type === 'shot') {
+    if (mine !== attacker) return [`${we} came under fire and lost ${count(event.damage, 'hit point')}.`];
+    const hit = event.damage ? `${we} hit the ${they} for ${event.damage}.` : `${we} missed the ${they}.`;
+    return [promoted ? `${hit} They are veterans now.` : hit];
+  }
+  const won = event.won === (mine === attacker);
+  const what =
+    mine === attacker
+      ? won ? `beat the ${they}` : `${verb(mine.type, 'was', 'were')} lost attacking the ${they}`
+      : won ? `held off the ${they}` : `${verb(mine.type, 'was', 'were')} lost to the ${they}`;
+  return [`${we} ${what}.${won && promoted ? ' They are veterans now.' : ''}`];
+}
+
+function robbed({ lost, building, wood, ore }: Extract<GameEvent, { type: 'robbed' }>, city: string): string {
+  const paid = wood + ore > 0 ? `with ${amounts({ wood, ore }).replace(', ', ' and ')}` : 'with what little we had';
+  const broken = building && `our ${buildingType(building).name} was badly damaged`;
+  const then = lost ? `we suffered casualties${broken ? ` and ${broken}` : ''}` : broken;
+  return `Raiders reached ${city}. We managed to pay them to leave ${paid}${then ? `, but during negotiations ${then}` : ''}.`;
+}
+
+/** What just happened to the player, most pressing first. Rivals' business stays theirs. */
 export function describe(events: GameEvent[], view: PlayerView): string[] {
   const nameOf = (id: number) => view.cities.find((city) => city.id === id)?.name ?? 'A city';
-  const out = events.flatMap((event): string[] => {
-    if (event.type === 'city-founded') return event.city.civ === view.civ ? [`${event.city.name} is founded.`] : [];
-    if (event.type === 'moved')
-      return event.stopped && view.units.some((unit) => unit.id === event.unit && unit.civ === view.civ)
-        ? ['Something was in the way, so the move stopped early.']
-        : [];
-    if (event.civ !== view.civ) return [];
-    if (event.type === 'built') return [`${nameOf(event.city)} finished ${itemType(event.item).name}.`];
-    if (event.type === 'resized')
-      return [event.grew ? `${nameOf(event.city)} grew to size ${event.size}.` : `${nameOf(event.city)} is starving, and shrank to size ${event.size}.`];
-    if (event.type === 'improved')
-      return [`${improvementType(event.improvement).name} finished.${event.levelled ? ' The workers got better at their job.' : ''}`];
-    return [];
-  });
+  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : event.type === 'battle' || event.type === 'shot' ? 1 : 2);
+  const out = [...events]
+    .sort((a, b) => pressing(a) - pressing(b))
+    .flatMap((event): string[] => {
+      if (event.type === 'battle' || event.type === 'shot') return report(event, view.civ);
+      if (event.type === 'city-founded') return event.city.civ === view.civ ? [`${event.city.name} is founded.`] : [];
+      if (event.type === 'moved')
+        return event.stopped && view.units.some((unit) => unit.id === event.unit && unit.civ === view.civ)
+          ? ['Something was in the way, so the move stopped early.']
+          : [];
+      if (event.civ !== view.civ) return [];
+      if (event.type === 'robbed') return [robbed(event, nameOf(event.city))];
+      if (event.type === 'camp-cleared')
+        return [`Camp cleared. We found ${event.gold} gold there.${event.promoted ? ' Our troops are veterans now.' : ''}`];
+      if (event.type === 'hut-opened') {
+        if (event.unit) return [`The people of the hut join us: ${unitType(event.unit).name}.`];
+        if (event.city !== undefined) return [`The people of the hut join our realm. Welcome, ${nameOf(event.city)}.`];
+        return [`The people of the hut give us ${event.gold} gold.`];
+      }
+      if (event.type === 'built')
+        return event.item.kind === 'repair'
+          ? [`${nameOf(event.city)} repaired its ${itemType(event.item).name}.`]
+          : [`${nameOf(event.city)} finished ${itemType(event.item).name}.`];
+      if (event.type === 'resized')
+        return [event.grew ? `${nameOf(event.city)} grew to size ${event.size}.` : `${nameOf(event.city)} is starving, and shrank to size ${event.size}.`];
+      if (event.type === 'improved')
+        return [`${improvementType(event.improvement).name} finished.${event.levelled ? ' The workers got better at their job.' : ''}`];
+      return [];
+    });
   return out.length > MOST_MESSAGES ? [...out.slice(0, MOST_MESSAGES - 1), `And ${out.length - MOST_MESSAGES + 1} more.`] : out;
 }

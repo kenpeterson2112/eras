@@ -5,7 +5,7 @@ import type { GameState } from '../rules/state.ts';
  * The version of the game record. Raise it whenever GameState changes shape,
  * and add a step to UPGRADES that brings the version before it up to date.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 type OldState = Record<string, unknown>;
 
@@ -22,6 +22,24 @@ const UPGRADES: Record<number, (state: OldState) => OldState> = {
       })),
       units: units.map((unit) => ({ ...unit, experience: 0 })),
       works: {},
+      history: [],
+    };
+  },
+  // Stage 4 brought fighting, gold, huts and barbarians. The land is already explored, so no huts are added.
+  2: (state) => {
+    const { setup, civs, cities, units } = state as Record<'civs' | 'cities' | 'units', OldState[]> & { setup: OldState };
+    const fights = (unit: OldState) => content.units.some(({ id, attack, domain }) => id === unit.type && attack > 0 && domain === 'land');
+    return {
+      ...state,
+      setup: { ...setup, huts: 'none', barbarians: 'normal' },
+      civs: civs.map((civ) => ({ ...civ, gold: 0 })),
+      cities: cities.map((city) => ({ ...city, damaged: [] })),
+      units: units.map((unit) => ({
+        ...unit, veteran: 0, ...(unit.job === 'stay' && fights(unit) ? { job: 'fortify' } : {}),
+      })),
+      huts: [],
+      camps: [],
+      rolls: 0,
       history: [],
     };
   },
@@ -55,7 +73,7 @@ function missingContent({ map, units, civs, cities, works }: GameState): string 
     known(content.units, units.map((unit) => unit.type)) ??
     known(content.buildings, cities.flatMap((city) => city.buildings)) ??
     known(content.units, cities.flatMap((city) => city.projects).flatMap((p) => (p.kind === 'unit' ? [p.id] : []))) ??
-    known(content.buildings, cities.flatMap((city) => city.projects).flatMap((p) => (p.kind === 'building' ? [p.id] : []))) ??
+    known(content.buildings, cities.flatMap((city) => city.projects).flatMap((p) => (p.kind === 'unit' ? [] : [p.id]))) ??
     known(content.improvements, Object.values(works).flatMap((done) => done.improvement ?? [])) ??
     known(content.leaders, civs.map((civ) => civ.leader)) ??
     known(content.eras, civs.map((civ) => civ.era))
