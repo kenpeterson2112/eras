@@ -15,8 +15,6 @@ export const amounts = ({ food = 0, wood = 0, ore = 0 }: Partial<Yield>) =>
   list([food > 0 && `${food} food`, wood > 0 && `${wood} wood`, ore > 0 && `${ore} ore`]) || 'Nothing';
 
 export const percent = (share: number) => `${Math.round(share * 100)}%`;
-/** A choice of words, for saying the same thing in the plural. */
-const verb = (type: string, one: string, many: string) => (unitType(type).name.endsWith('s') ? many : one);
 
 export const itemName = (item: Item) => (item.kind === 'repair' ? `Repair ${itemType(item).name}` : itemType(item).name);
 
@@ -34,25 +32,40 @@ export const bonus = (from: Tech | TechLink) =>
 
 const MOST_MESSAGES = 4;
 
-/** What a fight came to, from the player's side, or nothing if it was not theirs. */
-function report(event: Extract<GameEvent, { type: 'battle' | 'shot' }>, civ: number): string[] {
-  const { attacker, defender, promoted } = event;
-  if (attacker.civ !== civ && defender.civ !== civ) return [];
-  const mine = attacker.civ === civ ? attacker : defender;
-  const other = mine === attacker ? defender : attacker;
-  const we = `Our ${unitType(mine.type).name.toLowerCase()}`;
-  const they = `${other.civ === BARBARIANS ? 'barbarian ' : ''}${unitType(other.type).name.toLowerCase()}`;
-  if (event.type === 'shot') {
-    if (mine !== attacker) return [`${we} came under fire and lost ${count(event.damage, 'hit point')}.`];
-    const hit = event.damage ? `${we} hit the ${they} for ${event.damage}.` : `${we} missed the ${they}.`;
-    return [promoted ? `${hit} They are veterans now.` : hit];
-  }
-  const won = event.won === (mine === attacker);
-  const what =
-    mine === attacker
-      ? won ? `beat the ${they}` : `${verb(mine.type, 'was', 'were')} lost attacking the ${they}`
-      : won ? `held off the ${they}` : `${verb(mine.type, 'was', 'were')} lost to the ${they}`;
-  return [`${we} ${what}.${won && promoted ? ' They are veterans now.' : ''}`];
+/** One of the player's fights, for its card. */
+export interface BattleReport {
+  title: string;
+  /** Whether it went the player's way. */
+  good: boolean;
+  /** The player's unit first. */
+  sides: { name: string; before: number; after: number }[];
+  note?: string;
+}
+
+/** How each of the player's own fights went, in the order they were fought. */
+export function battleReports(events: GameEvent[], civ: number): BattleReport[] {
+  return events.flatMap((event): BattleReport[] => {
+    if (event.type !== 'battle' && event.type !== 'shot') return [];
+    const { attacker, defender, blows, promoted } = event;
+    const attacking = attacker.civ === civ;
+    if (!attacking && defender.civ !== civ) return [];
+    const landed = blows.filter(Boolean).length * content.rules.combat.damagePerRound;
+    const missed = blows.length * content.rules.combat.damagePerRound - landed;
+    const after = event.type === 'shot' ? [attacker.hitPoints, defender.hitPoints - event.damage] : [attacker.hitPoints - missed, defender.hitPoints - landed];
+    const sides = [attacker, defender].map((unit, i) => ({
+      name: `${unit.civ === civ ? 'Our' : unit.civ === BARBARIANS ? 'Barbarian' : 'Rival'} ${unitType(unit.type).name}`,
+      before: unit.hitPoints,
+      after: Math.max(0, after[i]),
+    }));
+    const good = event.type === 'shot' ? attacking && event.damage > 0 : event.won === attacking;
+    const title =
+      event.type === 'shot'
+        ? attacking ? (event.damage ? 'Our shots hit' : 'Our shots missed') : event.damage ? 'We came under fire' : 'Their shots missed'
+        : attacking ? (good ? 'Victory' : 'Our attack failed') : good ? 'We held them off' : 'We lost the fight';
+    // The winner of a fight and whoever shoots are the ones who learn from it.
+    const learned = promoted && (event.type === 'shot' ? attacking : good);
+    return [{ title, good: good || (event.type === 'shot' && !attacking && !event.damage), sides: attacking ? sides : sides.reverse(), note: learned ? 'Our troops are veterans now' : undefined }];
+  });
 }
 
 function robbed({ lost, building, wood, ore }: Extract<GameEvent, { type: 'robbed' }>, city: string): string {
@@ -84,24 +97,21 @@ export function finished(events: GameEvent[], view: PlayerView): Map<number, str
   return out;
 }
 
-/** All that is said when a turn passes, as the rest can be seen on the map: a raid, and troops lost while others played. */
-const toldEachTurn = (event: GameEvent, civ: number) =>
-  event.type === 'robbed' || (event.type === 'battle' && event.won && event.defender.civ === civ);
-
 /**
- * What just happened to the player, most pressing first. Rivals' business stays theirs. Huts are left to `discoveries`,
- * what we learn to a window of its own, and what cities finish to their own screens.
+ * What just happened to the player, most pressing first. Rivals' business stays theirs. Fights are left to
+ * `battleReports`, huts to `discoveries`, what we learn to a window of its own, and what cities finish to their own screens.
  */
 export function describe(events: GameEvent[], view: PlayerView): string[] {
   const nameOf = (id: number) => view.cities.find((city) => city.id === id)?.name ?? 'A city';
   const unitName = (id: number) => unitType(view.units.find((unit) => unit.id === id)!.type).name;
-  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : ['battle', 'shot', 'halted', 'woken', 'explored'].includes(event.type) ? 1 : 2);
+  const pressing = (event: GameEvent) => (event.type === 'robbed' ? 0 : ['halted', 'woken', 'explored'].includes(event.type) ? 1 : 2);
   const passed = events.some((event) => event.type === 'turn-began');
   const out = events
-    .filter((event) => !passed || toldEachTurn(event, view.civ))
+    // When a turn passes only a raid is told, as the rest can be seen on the map.
+    .filter((event) => !passed || event.type === 'robbed')
     .sort((a, b) => pressing(a) - pressing(b))
     .flatMap((event): string[] => {
-      if (event.type === 'battle' || event.type === 'shot') return report(event, view.civ);
+      if (event.type === 'battle' || event.type === 'shot') return [];
       if (event.type === 'city-founded') return event.city.civ === view.civ ? [`${event.city.name} is founded.`] : [];
       if (event.type === 'moved')
         return event.stopped && view.units.some((unit) => unit.id === event.unit && unit.civ === view.civ)

@@ -20,6 +20,7 @@ import { turnsToImprove, whyNotImprove } from '../rules/units/workers.ts';
 import type { TileNote } from '../world/labels.ts';
 import { SECONDS_PER_TILE } from '../world/units.ts';
 import type { World } from '../world/World.ts';
+import { BattleCards } from './BattleCards.tsx';
 import { CityPanel } from './CityPanel.tsx';
 import { CityStores } from './CityStores.tsx';
 import { Discovery } from './Discovery.tsx';
@@ -33,7 +34,8 @@ import { useAutoEndTurn } from './useAutoEndTurn.ts';
 import { PLAYER } from './useGame.ts';
 import type { Playing } from './useGame.ts';
 import { ViewControls } from './ViewControls.tsx';
-import { count, describe, discoveries, finished, percent } from './words.ts';
+import { battleReports, count, describe, discoveries, finished, percent } from './words.ts';
+import type { BattleReport } from './words.ts';
 import { WorldCanvas } from './WorldCanvas.tsx';
 
 interface Props {
@@ -92,6 +94,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const [tour, setTour] = useState<{ game?: string; stops: [city: number, finished: string[]][] }>({ stops: [] });
   /** The game whose fights the player has already watched. */
   const [watched, setWatched] = useState<Playing>();
+  /** How the fights of this turn and the last went. */
+  const [battles, setBattles] = useState<{ game?: string; turn: number; reports: (BattleReport & { id: string })[] }>({ turn: 0, reports: [] });
   const game = playing?.game;
 
   const view = useMemo(() => (game ? playerView(game, PLAYER) : mapPreview(map)), [game, map]);
@@ -191,6 +195,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     order({ type: 'go-to', unit: unit.id, to: at }, at);
   };
 
+  /** The fights have been seen, so how they went can be told. */
+  const onFought = () => {
+    if (!playing || watched === playing) return;
+    setWatched(playing);
+    const recent = battles.game === playing.id && playing.game.turn - battles.turn <= 1 ? battles.reports : [];
+    setBattles({ game: playing.id, turn: playing.game.turn, reports: [...recent, ...battleReports(playing.events, PLAYER).map((report, i) => ({ ...report, id: `${playing.id} ${playing.game.history.length} ${i}` }))] });
+  };
+
   const openTree = () => {
     closeNews();
     setStudying(true);
@@ -288,7 +300,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         worldRef={world}
         onPick={onPick}
         onHold={onHold}
-        onFought={() => setWatched(playing)}
+        onFought={onFought}
         onHour={setHour}
       />
       <header className="window top-bar">
@@ -316,6 +328,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             {message}
           </p>
         ))}
+        {battles.game === playing?.id && <BattleCards reports={battles.reports} />}
         {unsaved && <p className="toast stays">This browser would not save the game. It will be lost when you close the page.</p>}
       </div>
       {reading === 'hut' && <Discovery key={`hut ${game?.history.length}`} found={found} onClose={closeNews} />}
