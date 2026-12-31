@@ -127,12 +127,12 @@ Assumed:
 Agreed with Ken (Dec 31):
 
 - 3 realms on a small map, 4 on a standard one and 5 on a large one, the player included.
-- For now the game ends when the first realm finishes the Ancient era, and that realm wins. The others are ranked by score.
+- For now the game ends when the first realm finishes the Ancient era, and that realm wins. The others are ranked by score:
+  1 for each tech, 2 for each city and 5 for each wonder, in `rules.json`. Nobody can build a wonder before stage 10, so those count from then.
 - Rivals see only what a player in their seat would see, and send the same commands.
 
 Assumed:
 
-- The score is 1 for each tech and 2 for each city, in `rules.json`. The design doc leaves the formula open. 5 for each wonder comes with wonders.
 - Each rival is dealt one of the eight styles from the seed, never the same one twice in a game. What each style chases is a proposal: `archetypes.md`.
 - Rivals are at peace with each other and with the player until stage 8, so their armies only fight barbarians. They do not sail yet.
 - A game nobody has won after 250 turns counts as stalled in the simulation.

@@ -374,7 +374,7 @@ const rules = z.strictObject({
     source: text,
     /** The game ends when the first realm finishes this era. */
     finalEra: id,
-    score: z.strictObject({ perTech: whole, perCity: whole }),
+    score: z.strictObject({ perTech: whole, perCity: whole, perWonder: whole }),
   }),
   interventions: z.strictObject({ source: text, chargeCap: positive }),
 });

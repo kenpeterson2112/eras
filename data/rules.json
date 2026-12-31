@@ -135,9 +135,9 @@
     "catchUpCapWithGreatLibrary": 0.7
   },
   "ending": {
-    "source": "Design doc: Final era (decided); Test games (Ken, Dec 31): until wonders and victories arrive, the first civ to finish the Ancient era wins. The score is a proposal, and gains wonders when they arrive",
+    "source": "Design doc: Final era (decided); Test games (Ken, Dec 31): until wonders and victories arrive, the first civ to finish the Ancient era wins. The score was agreed with Ken (Dec 31). Wonders count once they arrive in stage 10",
     "finalEra": "ancient",
-    "score": { "perTech": 1, "perCity": 2 }
+    "score": { "perTech": 1, "perCity": 2, "perWonder": 5 }
   },
   "interventions": {
     "source": "Design doc: Earned interventions and leaders (decided)",

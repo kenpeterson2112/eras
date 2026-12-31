@@ -2,7 +2,7 @@ import { content } from './content/index.ts';
 import type { GameEvent } from './commands.ts';
 import type { GameState } from './state.ts';
 
-/** What a realm's play is worth when somebody else wins. */
+/** What a realm's play is worth when somebody else wins. `perWonder` joins in once wonders can be built. */
 export function scoreOf({ research, cities }: Pick<GameState, 'research' | 'cities'>, civ: number): number {
   const { perTech, perCity } = content.rules.ending.score;
   return research[civ].known.length * perTech + cities.filter((city) => city.civ === civ).length * perCity;
