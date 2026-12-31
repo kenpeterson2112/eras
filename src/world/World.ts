@@ -247,16 +247,11 @@ export class World {
   private tap = (x: number, y: number) => {
     const { view, land } = this;
     if (!view || !land) return;
-    // Badges float above their tile, so a tap on one means the tile it belongs to.
-    let tile = this.labels.tileAt(x, y);
-    if (tile < 0) {
-      const place = this.rig.placeAt(x, y, (px, pz) => {
-        const under = tileUnder(view.map, px, pz);
-        return under < 0 || view.fog[under] === 'unseen' ? 0 : Math.max(0, land.heightAt(px, pz));
-      });
-      if (place) tile = tileUnder(view.map, place.x, place.z);
-    }
-    this.events.onPick(tile);
+    const place = this.rig.placeAt(x, y, (px, pz) => {
+      const under = tileUnder(view.map, px, pz);
+      return under < 0 || view.fog[under] === 'unseen' ? 0 : Math.max(0, land.heightAt(px, pz));
+    });
+    this.events.onPick(place ? tileUnder(view.map, place.x, place.z) : -1);
   };
 
   private resize = () => {

@@ -8,13 +8,17 @@ import type { Landscape } from './landscape.ts';
 import type { Stack } from './units.ts';
 
 interface Label {
-  tile: number;
   /** Lower goes first when there is not room for all. */
   rank: number;
   element: HTMLElement;
+  /** The middle of its tile, on the ground. */
   at: Vector3;
+  /** Sits on the near side of the tile rather than in the middle. */
+  low: boolean;
   width: number;
   height: number;
+  /** The widest it may be drawn, in pixels, so it stays on its own tile. */
+  room: number;
   /** Where it was last drawn, or null while hidden. */
   box: { x: number; y: number } | null;
 }
@@ -30,6 +34,12 @@ export interface TileNote {
   /** The player chose this tile. */
   pinned: boolean;
 }
+
+/** How far a label sits from the middle of its tile towards the camera, and how wide it may be there. A tile's radius is 1. */
+const NEAR_SIDE = 0.55;
+const WIDEST = 1.45;
+/** With less room than this, in pixels, a city label shows only its size. */
+const NAME_NEEDS = 62;
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -60,11 +70,17 @@ function noteLabel(note: TileNote): HTMLElement {
   return out;
 }
 
-/** City names, unit badges and tile notes, drawn as page elements so the text stays sharp. */
+/**
+ * City names, unit badges and tile notes, drawn as page elements so the text stays sharp.
+ * Each keeps within its own tile, so none ever hides or blocks the tile behind it.
+ */
 export class Labels {
   readonly element = element('div', 'world-labels');
   private labels: Label[] = [];
   private spot = new Vector3();
+  private edge = new Vector3();
+  private right = new Vector3();
+  private towards = new Vector3();
 
   constructor() {
     this.element.setAttribute('aria-hidden', 'true');
@@ -72,12 +88,12 @@ export class Labels {
 
   show(view: PlayerView, stacks: Stack[], colors: string[], land: Landscape, notes: TileNote[] = []) {
     this.labels = [];
-    const add = (tile: number, rank: number, label: HTMLElement, above: number) => {
+    const add = (tile: number, rank: number, label: HTMLElement, low = true) => {
       const { x, z } = tileCentre(view.map, tile);
-      const at = new Vector3(x, Math.max(0, land.heightAt(x, z)) + above, z);
-      this.labels.push({ tile, rank, element: label, at, width: 0, height: 0, box: null });
+      const at = new Vector3(x, Math.max(0, land.heightAt(x, z)), z);
+      this.labels.push({ rank, element: label, at, low, width: 0, height: 0, room: 0, box: null });
     };
-    for (const note of notes) add(note.tile, -1, noteLabel(note), 0.1);
+    for (const note of notes) add(note.tile, -1, noteLabel(note), false);
     const garrisons = new Map(stacks.map((stack) => [stack.tile, stack]));
     for (const city of view.cities) {
       const label = element('div', 'city-label');
@@ -86,9 +102,9 @@ export class Labels {
       const inside = garrisons.get(city.tile);
       if (inside) label.append(badge(inside, colors));
       garrisons.delete(city.tile);
-      add(city.tile, city.civ === view.civ ? 0 : 2, label, 0.75);
+      add(city.tile, city.civ === view.civ ? 0 : 2, label);
     }
-    for (const stack of garrisons.values()) add(stack.tile, stack.civ === view.civ ? 1 : 3, badge(stack, colors), 0.72);
+    for (const stack of garrisons.values()) add(stack.tile, stack.civ === view.civ ? 1 : 3, badge(stack, colors));
     this.labels.sort((a, b) => a.rank - b.rank);
     this.element.replaceChildren(...this.labels.map((label) => label.element));
   }
@@ -100,13 +116,24 @@ export class Labels {
 
   place(camera: Camera, width: number, height: number) {
     const placed: Label[] = [];
+    const { right, towards, spot, edge } = this;
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+    towards.setFromMatrixColumn(camera.matrixWorld, 2).setY(0).normalize();
     for (const label of this.labels) {
+      spot.copy(label.at).addScaledVector(towards, label.low ? NEAR_SIDE : 0);
+      edge.copy(spot).addScaledVector(right, WIDEST / 2).project(camera);
+      const { x: u, y: v, z: depth } = spot.project(camera);
+      const room = Math.round(Math.abs(edge.x - u) * width);
+      if (label.low && Math.abs(room - label.room) > 1) {
+        label.room = room;
+        label.element.style.maxWidth = `${room}px`;
+        label.element.classList.toggle('short', room < NAME_NEEDS);
+        label.width = 0;
+      }
       if (!label.width) {
         label.width = label.element.offsetWidth;
         label.height = label.element.offsetHeight;
       }
-      this.spot.copy(label.at).project(camera);
-      const { x: u, y: v, z: depth } = this.spot;
       const x = (u * 0.5 + 0.5) * width - label.width / 2;
       const y = (0.5 - v * 0.5) * height - label.height;
       const shown =
@@ -126,13 +153,5 @@ export class Labels {
       placed.push(label);
       label.element.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     }
-  }
-
-  /** The tile whose label is at this point on the screen, or -1. */
-  tileAt(x: number, y: number): number {
-    const hit = this.labels.find(
-      ({ box, width, height }) => box && x >= box.x && x <= box.x + width && y >= box.y && y <= box.y + height,
-    );
-    return hit ? hit.tile : -1;
   }
 }
