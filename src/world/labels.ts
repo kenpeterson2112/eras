@@ -31,6 +31,8 @@ export interface TileNote {
   ore: number;
   /** A citizen works here. */
   worked: boolean;
+  /** Another of the player's cities that works this tile now. */
+  by?: string;
   /** The player chose this tile. */
   pinned: boolean;
 }
@@ -74,6 +76,7 @@ function badge({ units, civ }: Stack, colors: string[]): HTMLElement {
 function noteLabel(note: TileNote): HTMLElement {
   const out = element('span', `tile-note${note.worked ? ' worked' : ''}${note.pinned ? ' pinned' : ''}`);
   for (const key of ['food', 'wood', 'ore'] as const) if (note[key]) out.append(element('b', key, String(note[key])));
+  if (note.by) out.append(element('small', '', note.by));
   return out;
 }
 

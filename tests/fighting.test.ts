@@ -278,6 +278,18 @@ it('share camps out, so nobody has two in raiding range before a civ with room h
   }
 });
 
+it('tells of every blow in a fight, enough to act it out', () => {
+  const { damagePerRound } = content.rules.combat;
+  const [mine, foe] = [unit('horsemen', 1), unit('warriors', 2, BARBARIANS)];
+  const { state, events } = play(gameOn(field(), [mine, foe]), { type: 'attack', unit: mine.id, tile: 2 });
+  const event = events.find((e) => e.type === 'battle')!;
+  expect(event.from).toBe(1);
+  const landed = event.blows.filter(Boolean).length;
+  const left = [mine.hitPoints - (event.blows.length - landed) * damagePerRound, foe.hitPoints - landed * damagePerRound];
+  expect(Math.min(...left)).toBeLessThanOrEqual(0);
+  expect(state.units[0].hitPoints).toBe(Math.max(...left));
+});
+
 describe('repairs', () => {
   const broken = () => ({ ...city(at(2, 4)), buildings: ['workshop'], damaged: ['workshop'], wood: 30, ore: 30 });
 

@@ -100,6 +100,11 @@ Assumed:
   unit to order always waits for the button. Assumed: it also waits while a city has nothing to build or a panel is open, and the
   browser remembers the choice.
 - What a discovery hut gives is shown in a window of its own (Ken, Dec 31).
+- Two cities that reach the same tile can swap it at any time, for free (Ken, Dec 31). The map names the city that works it, and one
+  tap gives it to the other.
+- Fights are acted out on the map with the camera a little closer (Ken, Dec 31). Each blow shown is a round the rules rolled. The result
+  is told once the fight has been seen. Assumed: only the player's own fights are shown, a tap skips them, and a device set to reduce
+  motion shows none.
 - Auto explore for scouts (Ken, Dec 31): a scout goes to the nearest place that shows something unseen, turn after turn. Assumed: it opens
   huts on its way, stops for orders when raiders are within 2 tiles, and stops when it has seen all it can walk to.
 - Sentry (Ken, Dec 31): a unit sleeps until raiders are seen within 2 tiles of it, then asks for orders. Any unit can do it. A fortified

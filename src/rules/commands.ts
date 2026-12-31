@@ -45,8 +45,18 @@ export type Command =
   | { type: 'pin'; city: number; tile: number }
   | { type: 'end-turn' };
 
-/** One of the two in a fight, which may not have lived through it. */
-export type Fighter = Pick<Unit, 'id' | 'civ' | 'type'>;
+/** One of the two in a fight as it began. It may not have lived through it. */
+export type Fighter = Pick<Unit, 'id' | 'civ' | 'type' | 'hitPoints'>;
+
+/** `from` is where the attacker stood, and `blows` says for each round whether the attacker landed it. */
+interface Clash {
+  attacker: Fighter;
+  defender: Fighter;
+  from: number;
+  tile: number;
+  blows: boolean[];
+  promoted: boolean;
+}
 
 /** What a command did, for screens to show. */
 export type GameEvent =
@@ -64,8 +74,8 @@ export type GameEvent =
   | { type: 'built'; civ: number; city: number; item: Item }
   | { type: 'resized'; civ: number; city: number; size: number; grew: boolean }
   | { type: 'improved'; civ: number; tile: number; improvement: string; levelled: boolean }
-  | { type: 'battle'; attacker: Fighter; defender: Fighter; tile: number; won: boolean; promoted: boolean }
-  | { type: 'shot'; attacker: Fighter; defender: Fighter; tile: number; damage: number; promoted: boolean }
+  | ({ type: 'battle'; won: boolean } & Clash)
+  | ({ type: 'shot'; damage: number } & Clash)
   | { type: 'hut-opened'; civ: number; tile: number; gift: Gift; gold?: number; unit?: string; city?: number }
   | { type: 'camp-cleared'; civ: number; unit: number; tile: number; gold: number; promoted: boolean }
   /** Raiders reached a city with nobody to defend it. */

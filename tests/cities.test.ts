@@ -75,6 +75,17 @@ describe('worked tiles', () => {
     expect(refusal(start, { type: 'pin', city: id, tile: at(2, 8) })).toMatch(/cannot work/);
   });
 
+  it('hands a shared tile to whichever city asked last, as often as the player likes', () => {
+    const [east, west] = [{ ...city(HOME + 3), size: 2 }, home({ size: 2 })];
+    let state = gameOn(field(), [], [west, east]);
+    const shared = HOME + 1;
+    for (const taker of [east, west, east]) {
+      state = play(state, { type: 'pin', city: taker.id, tile: shared }).state;
+      const worked = workedTiles(state, 0);
+      for (const { id } of [east, west]) expect(worked.get(id)!.includes(shared)).toBe(id === taker.id);
+    }
+  });
+
   it('never works one tile for two cities', () => {
     const cities = [home({ size: 8 }), { ...city(HOME + 3), size: 8 }];
     const worked = [...workedTiles(gameOn(field(), [], cities), 0).values()].flat();

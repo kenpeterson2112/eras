@@ -343,6 +343,15 @@ input[type='text'] {
   will-change: transform;
   white-space: nowrap;
 }
+.battle-health {
+  width: 58px;
+  height: 11px;
+  border: 2px solid var(--deep);
+  border-radius: 6px;
+  outline: 2px solid var(--civ);
+  background: linear-gradient(#6fe08a, #38b25a) 0 / var(--health) 100% no-repeat #5b1620;
+  transition: background-size 0.15s;
+}
 .city-label {
   display: flex;
   align-items: center;
@@ -432,6 +441,21 @@ input[type='text'] {
   background: var(--tint);
   color: #0b1240;
   text-align: center;
+}
+.tile-note small {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  max-width: 76px;
+  padding: 2px 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--deep);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
 }
 .tile-note.worked {
   background: #fff;

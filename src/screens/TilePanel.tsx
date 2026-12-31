@@ -15,6 +15,8 @@ interface Props {
   civs: Civ[];
   tile: number;
   unit: Unit | undefined;
+  /** The player's city that works this tile. */
+  workedBy?: string;
   onUnit: (unit: Unit) => void;
   onClose: () => void;
   /** What can be done here. */
@@ -40,7 +42,7 @@ function busy(view: PlayerView, unit: Unit): string {
   return `Building a ${name.toLowerCase()}, ${count(turnsToImprove(view.works, unit, unit.job!), 'turn')} left.`;
 }
 
-export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }: Props) {
+export function TilePanel({ view, civs, tile, unit, workedBy, onUnit, onClose, children }: Props) {
   const close = (
     <button type="button" className="close" aria-label="Close" onClick={onClose}>
       <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -77,6 +79,7 @@ export function TilePanel({ view, civs, tile, unit, onUnit, onClose, children }:
           city && place,
           terrain.onlyFor && `Open to ${terrain.onlyFor.join(' and ')} units only`,
           owner >= 0 && `Held by ${realm(owner)}`,
+          workedBy && `Worked by ${workedBy}`,
           works?.improvement && improvementType(works.improvement).name,
           works?.road && 'Road',
           view.huts.includes(tile) && 'Discovery hut: send a unit to open it',
