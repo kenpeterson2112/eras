@@ -27,6 +27,7 @@ import { Discovery } from './Discovery.tsx';
 import { EndNews } from './EndNews.tsx';
 import { EraNews } from './EraNews.tsx';
 import { toPlay } from './fights.ts';
+import { GameMenu } from './GameMenu.tsx';
 import { ResearchScreen } from './ResearchScreen.tsx';
 import { TechNews, turnsText } from './TechNews.tsx';
 import type { Learned } from './TechNews.tsx';
@@ -74,7 +75,7 @@ const NOTHING: ReturnType<typeof toPlay> = { fights: [], walks: [] };
 /** Screens narrower than this need the camera further out to fit a city's land across. */
 const NARROW = 700;
 /** What the column of stores covers at the left of the screen while inside a city, in pixels, with room to spare. */
-const STORES = 88;
+const STORES = 66;
 
 /** The player's capital, or their first unit, or the middle of the map. */
 function homeOf(view: PlayerView): { tile: number; distance: number } {
@@ -288,7 +289,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const messages = playing?.refused ? [playing.refused] : playing && !fighting ? describe(playing.events, view) : [];
 
   return (
-    <main className="map-screen">
+    <main className="map-screen" style={{ '--accent': leaderOf(setup.leader).color } as CSSProperties}>
       <WorldCanvas
         view={view}
         civs={civs}
@@ -307,12 +308,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         onHour={setHour}
       />
       <header className="window top-bar">
-        <button type="button" className="button" onClick={onBack}>
-          {game ? 'Menu' : 'Back'}
-        </button>
+        {game ? (
+          <GameMenu title={game.civs[PLAYER].realm} about={`${leaderOf(game.civs[PLAYER].leader).name}, ${era?.name} era`} onLeave={onBack} />
+        ) : (
+          <button type="button" className="button" onClick={onBack}>Back</button>
+        )}
         <div>
-          <b>{game ? game.civs[PLAYER].realm : 'World preview'}</b>
-          <span>{game ? `Turn ${game.turn}, ${era?.name} era, ${view.gold} gold` : `Seed ${setup.seed}`}</span>
+          <b>{game ? `Turn ${game.turn}` : 'World preview'}</b>
+          <span>{game ? `${view.gold} gold` : `Seed ${setup.seed}`}</span>
         </div>
         {game && <ResearchButton research={research} science={science} undecided={undecided} onClick={() => setStudying(true)} />}
       </header>

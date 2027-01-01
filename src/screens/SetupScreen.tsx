@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { content } from '../rules/content/index.ts';
 import type { MapShape, MapSize } from '../rules/content/index.ts';
 import { rivalsOn } from '../rules/new-game.ts';
@@ -29,7 +30,7 @@ export function SetupScreen({ setup, onChange, onBack, onPreview, onBegin }: Pro
   const opening = options.openings.find((o) => o.id === setup.opening);
   const ready = setup.seed.trim() !== '';
   return (
-    <div className="setup-screen">
+    <div className="setup-screen" style={{ '--accent': leaders.find(({ id }) => id === setup.leader)?.color } as CSSProperties}>
       <Sunset />
       <main className="setup-scroll">
         <h1>New game</h1>

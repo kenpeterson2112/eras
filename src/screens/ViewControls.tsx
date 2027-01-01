@@ -19,10 +19,10 @@ export function ViewControls({ worldRef, hour, onHour, onHome }: Props) {
   const [grid, setGrid] = useState(true);
   return (
     <div className="view-controls">
-      <button type="button" className="square" aria-label="Zoom in" onClick={() => worldRef.current?.zoom(0.7)}>
+      <button type="button" className="square zoom" aria-label="Zoom in" onClick={() => worldRef.current?.zoom(0.7)}>
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
       </button>
-      <button type="button" className="square" aria-label="Zoom out" onClick={() => worldRef.current?.zoom(1.4)}>
+      <button type="button" className="square zoom" aria-label="Zoom out" onClick={() => worldRef.current?.zoom(1.4)}>
         <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
       </button>
       <button type="button" className="square" aria-label="Back to the start" onClick={onHome}>

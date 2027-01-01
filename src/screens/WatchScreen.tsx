@@ -7,6 +7,7 @@ import { wholeView } from '../rules/sight.ts';
 import type { GameState, Setup } from '../rules/state.ts';
 import type { World } from '../world/World.ts';
 import { EndNews } from './EndNews.tsx';
+import { GameMenu } from './GameMenu.tsx';
 import { ViewControls } from './ViewControls.tsx';
 import { WorldCanvas } from './WorldCanvas.tsx';
 import { cityCount, count } from './words.ts';
@@ -52,10 +53,10 @@ export function WatchScreen({ setup, onLeave }: { setup: Setup; onLeave: () => v
         start={start} worldRef={world} onPick={nothing} onHold={nothing} onFought={nothing} onHour={setHour}
       />
       <header className="window top-bar">
-        <button type="button" className="button" onClick={onLeave}>Menu</button>
+        <GameMenu title={`Watching ${setup.seed}`} about="The computer plays every realm. Nothing is saved." onLeave={onLeave} />
         <div>
-          <b>Watching {setup.seed}</b>
-          <span>Turn {game.turn}</span>
+          <b>Turn {game.turn}</b>
+          <span>Watching {setup.seed}</span>
         </div>
       </header>
       <ViewControls worldRef={world} hour={hour} onHour={setHour} onHome={() => world.current?.lookAt(start.tile, start.distance)} />

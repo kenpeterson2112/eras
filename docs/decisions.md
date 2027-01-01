@@ -200,6 +200,15 @@ and back out, with no cut. The city panel already lies over the live map, so thi
 - Build the detailed city only when the camera gets near, and fade it in over the simple one, so the far view stays fast.
 - Tile numbers fade out as the camera closes in. Projects under way could show as scaffolding.
 
+## Look of the interface
+
+- The screen is mostly a window to the world: small type, thin panels, and see-through charcoal with no borders.
+- The world supplies the colour. The one accent is the colour of the player's realm, on the main button and on progress.
+  Gold is for prizes and things to notice, and the three branches of research keep their own colours.
+- One plain typeface, Figtree, served with the game.
+- The corner button on the map opens the realm, leader, era and the way to the main menu.
+- Touch screens have no zoom buttons, as pinching does that. Small buttons take taps from a little way around them.
+
 ## Rules by stage
 
 - [x] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
