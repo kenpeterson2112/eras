@@ -5,10 +5,10 @@ import { content, FACES, techType } from '../rules/content/index.ts';
 import type { Face, Tech } from '../rules/content/index.ts';
 import { eraProgress, nextEra } from '../rules/research/era.ts';
 import { beakersLeft, tidyQueue, turnsToLearn, whyNotQueue } from '../rules/research/learn.ts';
-import { bringsWith, canLearn, eraOfLink, faceLevel, hasReached, linkOf, techsOf, wayTo } from '../rules/research/tree.ts';
+import { bringsWith, canLearn, faceLevel, hasReached, linkOf, techsOf, topLevel, wayTo } from '../rules/research/tree.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import { turnsText } from './TechNews.tsx';
-import { bonus, count, list, percent, strength } from './words.ts';
+import { bonus, count, list, percent, placeName, use } from './words.ts';
 
 interface Props {
   view: PlayerView;
@@ -106,12 +106,12 @@ export function ResearchScreen({ view, science, send, onClose }: Props) {
       >
         <div className="faces">
           <button type="button" className={left} aria-label={`Turn to ${NAMES[left].toLowerCase()}`} onClick={() => turn(-1)}>◀<span>{NAMES[left]}</span></button>
-          <h2>{NAMES[face]}<small>Level {faceLevel(known, eras[0].id, face)} of 5</small></h2>
+          <h2>{NAMES[face]}<small>Level {faceLevel(known, eras[0].id, face)} of {topLevel(eras[0].id, face)}</small></h2>
           <button type="button" className={right} aria-label={`Turn to ${NAMES[right].toLowerCase()}`} onClick={() => turn(1)}><span>{NAMES[right]}</span>▶</button>
         </div>
         <div key={face} className={`climb ${turned ?? ''}`} ref={rows}>
           {eras.flatMap(({ id, name }) =>
-            LEVELS.map((level) => {
+            LEVELS.filter((level) => level <= topLevel(id, face)).map((level) => {
               const techs = techsOf(id).filter((t) => t.face === face && t.level === level);
               const learned = techs.filter((t) => known.includes(t.id)).length;
               return (
@@ -170,25 +170,27 @@ function TechCard({ view, tech, left, selected, onPick }: { view: PlayerView; te
   const research = view.research[view.civ];
   const { known, queue } = research;
   const done = known.includes(tech.id);
-  const place = queue.indexOf(tech.id);
+  const turn = queue.indexOf(tech.id);
   const open = canLearn(known, view.era, tech);
   const link = linkOf(tech.id);
   const partner = link && techType(link.techs.find((id) => id !== tech.id)!);
-  const state = done ? 'known' : place === 0 ? 'current' : place > 0 ? 'queued' : open ? 'open' : 'locked';
-  const status = { known: 'Known', current: 'Researching', queued: `Number ${place + 1} in line`, open: 'Ready', locked: `After level ${tech.level - 1}` }[state];
+  const state = done ? 'known' : turn === 0 ? 'current' : turn > 0 ? 'queued' : open ? 'open' : 'locked';
+  const status = { known: 'Known', current: 'Researching', queued: `Number ${turn + 1} in line`, open: 'Ready', locked: `After level ${tech.level - 1}` }[state];
   const gone = tech.beakers - beakersLeft(research, tech.id);
-  const brings = bringsWith(tech).filter((unit) => !unit.waitsFor);
+  const brings = bringsWith(tech).filter((thing) => !thing.waitsFor);
+  const place = research.places[tech.id];
   return (
     <button type="button" className={`tech ${state}`} aria-pressed={selected} data-tech={tech.id} onClick={onPick}>
       <span><b>{tech.name}</b><em>{status}</em></span>
-      <small>{tech.buff}</small>
+      {place && <small className="badge">★ {placeName(place)}</small>}
+      {tech.buff && <small>{tech.buff}</small>}
       {brings.length > 0 && <small className="unlocks">Brings {brings.map(({ name }) => name).join(' and ')}</small>}
       {!done && (
         <span className="cost" style={{ '--fill': percent(gone / tech.beakers) } as CSSProperties}><i />{gone ? `${gone} of ` : ''}{tech.beakers}</span>
       )}
       {partner && (
         <small className={`link ${partner.face} ${partner.face === left ? 'to-left' : 'to-right'}${done && known.includes(partner.id) ? ' made' : ''}`}>
-          {link.contested && '★ '}{partner.name}
+          {link.prize && '★ '}{partner.name}
         </small>
       )}
     </button>
@@ -213,7 +215,7 @@ function TechSheet({ view, tech, science, line, onShow, onClose }: SheetProps) {
   const done = known.includes(tech.id);
   const link = linkOf(tech.id);
   const partner = link && techType(link.techs.find((id) => id !== tech.id)!);
-  const winner = link?.contested ? view.contested[eraOfLink(link)] : undefined;
+  const winner = link?.prize ? view.contested[link.prize.id] : undefined;
   const saved = research.saved[tech.id];
   const first = tidyQueue(research, era, [tech.id, ...queue.filter((id) => id !== tech.id)]).slice(0, most);
   const way = wayTo(known, tech);
@@ -234,19 +236,20 @@ function TechSheet({ view, tech, science, line, onShow, onClose }: SheetProps) {
           !done && turnsText(turnsToLearn(research, science, way)[way.length - 1]) + (way.length > 1 ? ' with what comes before' : ''),
         ])}
       </p>
-      <p>{bonus(tech)}.</p>
-      {bringsWith(tech).map(({ id, name, waitsFor }) => (
-        <p key={id} className="unlocks">Brings {name}{waitsFor ? `, when ${waitsFor} joins the game` : `: ${strength(id).toLowerCase()}`}.</p>
+      {research.places[tech.id] && <p className="badge">★ {placeName(research.places[tech.id])}</p>}
+      {tech.buff && <p>{bonus(tech)}.</p>}
+      {bringsWith(tech).map((thing) => (
+        <p key={thing.id} className="unlocks">Brings {thing.name}{thing.waitsFor ? `, when ${thing.waitsFor} joins the game` : `. ${use(thing)}`}.</p>
       ))}
       {link && partner && (
         <button type="button" className={`link-row ${partner.face}`} onClick={() => onShow(partner.id)}>
           <b>Link with {partner.name}{done && known.includes(partner.id) ? ': made' : ''}</b>
           <small>{bonus(link)}</small>
-          {link.contested && (
+          {link.prize && (
             <small>
-              {winner === undefined
-                ? "★ The first realm to make it wins this era's prize, which arrives with wonders"
-                : winner === view.civ ? '★ We were the first in the world to make it' : '★ Another realm made it first. The bonus is still ours to have'}
+              ★ {link.prize.name}: {winner === undefined
+                ? 'only the first realm to make this link gets it'
+                : winner === view.civ ? 'ours, as we were the first in the world' : 'another realm made this link first and holds it'}
             </small>
           )}
         </button>

@@ -1,5 +1,6 @@
 import { addCity, addUnit } from './create.ts';
 import { content, leaderOf, terrainType, unitType } from './content/index.ts';
+import type { MapSize } from './content/index.ts';
 import { distance, tileCount, tilesWithin } from './map/hex.ts';
 import { makeMap } from './map/make-map.ts';
 import { isLand } from './map/map.ts';
@@ -12,7 +13,12 @@ import type { GameState, Setup } from './state.ts';
 import { canStandOn, stepsFrom } from './units/movement.ts';
 import { stackLimit } from './units/stacking.ts';
 
-export const defaultSetup = (seed: string): Setup => ({ ...content.setup.defaults, realm: '', seed });
+/** How many rivals a map of this size has. */
+export const rivalsOn = (size: MapSize) => content.map.sizes[size].civs - 1;
+
+export const defaultSetup = (seed: string, size: MapSize = content.setup.defaults.size): Setup => ({
+  ...content.setup.defaults, size, rivals: rivalsOn(size), realm: '', seed,
+});
 
 /** A map ready to play on, and a start spot for each civ. */
 export interface NewWorld {

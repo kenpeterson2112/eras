@@ -17,7 +17,7 @@ import { openRecord } from '../src/saves/format.ts';
 import { describe as tell } from '../src/screens/words.ts';
 import { city, drawn, gameOn, knowing, unit } from './drawn.ts';
 
-const PLAIN = { research: [knowing(), knowing()] };
+const PLAIN = { contested: {}, research: [knowing(), knowing()] };
 const field = () => drawn('ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg', 'ggggggggg');
 const at = (row: number, column: number) => row * 9 + column;
 const foe = (type: string, tile: number, extra: Partial<Unit> = {}): Unit => ({ ...unit(type, tile, BARBARIANS), ...extra });

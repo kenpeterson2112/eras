@@ -94,7 +94,7 @@ const galley = (civ: string): Part[] => [
   ),
 ];
 /** Riders, leaning into it. */
-const horsemen = (civ: string): Part[] =>
+const riders = (civ: string, arms: Part[]): Part[] =>
   [[0, 0.17], [-0.24, -0.1], [0.24, -0.1]].flatMap(([x, z], i): Part[] => {
     const coat = ['#7a4a2c', '#8f5f3a', '#5f3a25'][i];
     return [
@@ -106,10 +106,14 @@ const horsemen = (civ: string): Part[] =>
       ...[-1, 1].flatMap((s) => [-0.09, 0.09].map((d): Part => [box(0.024, 0.13, 0.024), coat, place(x + s * 0.03, 0, z + d)])),
       [cylinder(0.032, 0.05, 0.14, 7), civ, place(x, 0.21, z - 0.02)],
       [ball(0.04), SKIN, place(x, 0.38, z - 0.02)],
-      [cylinder(0.007, 0.007, 0.36, 5), WOOD, place(x + 0.07, 0.16, z)],
-      [cone(0.018, 0.06, 5), BRONZE, place(x + 0.07, 0.52, z)],
+      ...arms.map(([g, c, where]): Part => [g, c, place(x, 0, z).multiply(where!)]),
     ];
   });
+const horsemen = (civ: string): Part[] => riders(civ, [
+  [cylinder(0.007, 0.007, 0.36, 5), WOOD, place(0.07, 0.16, 0)],
+  [cone(0.018, 0.06, 5), BRONZE, place(0.07, 0.52, 0)],
+]);
+const horseArchers = (civ: string): Part[] => riders(civ, bow.map(([g, c, where]): Part => [g, c, place(0, 0.13, 0).multiply(where!)]));
 const trebuchet = (civ: string): Part[] => [
   ...[-1, 1].flatMap((s): Part[] => [
     [box(0.04, 0.04, 0.56), WOOD, place(s * 0.13, 0.05, 0)],
@@ -160,7 +164,7 @@ const chariot = (civ: string): Part[] => [
 /** Soldiers with spears, for units that have no model of their own yet. */
 const troop = (civ: string): Part[] => [[0, 0.16], [-0.22, -0.06], [0.22, -0.06]].flatMap(([x, z]) => person(x, z, 0, civ, spear));
 
-const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley, horsemen, trebuchet, spearmen, chariot };
+const MODELS: Record<string, (civ: string) => Part[]> = { settlers, warriors, archers, scout, workers, galley, horsemen, 'horse-archers': horseArchers, trebuchet, spearmen, chariot };
 
 const built = new Map<string, BufferGeometry>();
 

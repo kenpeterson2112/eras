@@ -156,7 +156,7 @@ export function makeMap(options: MapOptions): GameMap {
 }
 
 /** Groups of touching tiles that are all land, or all water. */
-export function patches(beside: number[][], land: boolean[], want: boolean): number[][] {
+export function patches(beside: (readonly number[])[], land: boolean[], want: boolean): number[][] {
   const seen = new Set<number>();
   const out: number[][] = [];
   for (let i = 0; i < land.length; i++) {
@@ -175,7 +175,7 @@ export function patches(beside: number[][], land: boolean[], want: boolean): num
 }
 
 /** Steps from each tile to the nearest one that counts as a source. */
-export function stepsFrom(beside: number[][], isSource: (tile: number) => boolean): number[] {
+export function stepsFrom(beside: (readonly number[])[], isSource: (tile: number) => boolean): number[] {
   const steps = beside.map((_, i): number => (isSource(i) ? 0 : 999));
   const queue = [...steps.keys()].filter((i) => steps[i] === 0);
   for (const tile of queue)

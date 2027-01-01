@@ -21,7 +21,7 @@ function costOf(board: Known, unit: Unit, from: number, to: number): number {
   return Math.min(type.moves, stepCost(board, type, from, to));
 }
 
-/** The moves it takes to get to the nearest of some goals, from every tile that has a way there. */
+/** The moves it takes to get to the nearest of some goals, from the unit and every tile closer than it that has a way there. */
 function movesToGo(board: Known, unit: Unit, goals: number[]): Map<number, number> {
   const { map, fog } = board;
   const type = unitType(unit.type);
@@ -37,7 +37,8 @@ function movesToGo(board: Known, unit: Unit, goals: number[]): Map<number, numbe
   for (const goal of ends) best.set(goal, 0);
   // Tiles wait in rows by whole moves, so the nearest are always looked at first.
   const rows: number[][] = [ends];
-  for (let row = 0; row < rows.length; row++)
+  // Nothing further off than the unit can be on its way, so the search ends there.
+  for (let row = 0; row < rows.length && row <= (best.get(unit.tile) ?? Infinity); row++)
     for (const to of rows[row] ?? []) {
       const gone = best.get(to)!;
       if (Math.floor(gone) < row) continue;

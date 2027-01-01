@@ -8,7 +8,8 @@ in `data/` but nothing uses them yet.
 - [x] Six eras, one veteran level per era: `eras.json`
 - [x] Tile yields, movement costs and stack limits: `terrain.json`
 - [x] Ancient units: `units.json`
-- [x] 28 Ancient techs and their seven links, from the tech tree draft: `techs.json`
+- [x] 20 Ancient techs, their seven links and four prizes: `techs.json`
+- [x] Eight styles of play for the computer: `archetypes.json`
 - [x] Ancient buildings and the Palace: `buildings.json`
 - [x] Farms, mines and roads: `improvements.json`
 - [x] Special resources: `resources.json`
@@ -35,7 +36,6 @@ Change any of these in `data/` if they are wrong.
 - Founding a city needs a move left, and the settlers become the city.
 - City names after the capital are a list for each leader in `leaders.json`.
 - A move is planned from what the player can see. If something hidden is in the way, the unit stops short.
-- Until stage 6, rivals only settle, up to four cities, keep one guard in each, and put up buildings. They do not use workers yet.
 - Classical and Medieval cities are drawn once a civ reaches those eras. Later eras use the Medieval look for now.
 
 ### Cities and workers
@@ -49,7 +49,7 @@ Change any of these in `data/` if they are wrong.
 - Citizens pick their own tiles: enough food first, then what the city is told to favour. The player can place any of them.
 - A Granary's pantry fills with food the box has no room for, and is eaten before the box when food runs short.
 - A Workshop adds a quarter to wood and ore. A Harbour adds 1 food to each coast tile worked.
-- Farms go on grassland and plains (1 food, 4 turns), mines on hills and desert (1 ore, 5 turns), roads on any land (2 turns).
+- Farms go on grassland and plains (1 food, 4 turns), mines on hills and desert (1 ore, 5 turns), roads on any land (3 turns).
 - A worker who stays on a finished farm or mine adds 1 more of the same.
 - Workers level up after 3, 8 and 16 jobs, and each level works a quarter faster. Workers on one tile add up.
 - Unfinished work stays on the tile. Workers cannot build on another realm's land.
@@ -66,7 +66,7 @@ Agreed with Ken (Dec 31), in `rules.json`:
 - A shot is three rounds and takes at most half the target's health. Scouts have 0 attack and 1 defense.
 - 3 points make a veteran: 1 for a battle won or a camp cleared, half for a shot that hits.
 - Camps, raids and huts: how many, how often, and what they give.
-- Only barbarians can be fought until stage 6.
+- Only barbarians can be fought until war arrives with diplomacy in stage 8.
 - Raiders who reach a city with nobody to fight for it take half its wood and ore, cost it a citizen, damage one random building,
   and leave. A city of size 1 keeps its citizen.
 - Units never upgrade within an era, only from an obsolete unit to a later one. Nothing is obsolete before the
@@ -94,8 +94,8 @@ Agreed with Ken (Dec 31):
 - Archers, Horsemen and Spearmen arrive at different points of the era, not all together at military level 3.
 - One tech at a time, with up to three lined up. About one every 5 or 6 turns early on, and about 10 turns each by the
   Medieval era. There is one pace, with no setting for the length of a game.
-- Seven single links in the Ancient era, from the draft. Currency with Writing is the contested one: the first realm to make it wins
-  the era's prize. The game remembers who that was, and the prize itself comes with wonders in stage 10.
+- Seven single links in the Ancient era. Four of them, one on each seam between faces, give a prize to the first realm to make them,
+  and to nobody else: Ledgers, Horse Archers, Faster farms and Star Charts.
 - Leaving the Ancient era takes level 2 on every face, 75% of its beakers, 6 units, 6 buildings, and 4 farms or mines.
 - A discovery is told in a window of its own: what was found, what it brings, and what comes next, with OK and Change.
   It closes by itself.
@@ -104,11 +104,14 @@ Agreed with Ken (Dec 31):
 
 Assumed:
 
-- Archers come with Archery (military 2), Horsemen with Horseback Riding (logistical 2), Spearmen with Formation Drill (military 3)
-  and Chariots at logistical level 3. Caravans and Envoys wait for trade and diplomacy. Every other unit and building can be
-  made from the start. Huts and the head start can still give Archers and Horsemen early.
-- Science each turn is 5.5 from the capital, 0.5 from every city and 0.1 from every citizen. A Scriptorium adds a quarter in its city.
-- Techs at level 2 and up cost about a third more than the draft had, or they came every 3 or 4 turns once a realm had grown.
+- Archers come with Archery, Spearmen with Bronze Working, Horsemen with Horseback Riding, Chariots with Mapmaking and Galleys with
+  Seafaring. Granaries come with Pottery, Scriptoriums with Writing, Shrines with Mysticism and Harbours with Seafaring.
+  Caravans and Envoys wait for trade and diplomacy. Everything else can be made from the start. Huts and the head start can still
+  give Archers and Horsemen early.
+- The Trebuchet has no tech yet. Still open.
+- Horse Archers have 2 attack, 1 defense, 2 moves, and shoot from 2 tiles away. They cost 12 wood and 10 ore.
+- Irrigation goes over a farm (4 turns) and brings it to 2 food.
+- Science each turn is 6 from the capital, 0.2 from every city and 0.05 from every citizen, so a realm with many cities does not run away. A Scriptorium adds a quarter in its city.
 - Leftover beakers go to the next tech, or are kept until one is picked. A tech that is put aside keeps its beakers.
 - When nothing is lined up the discovery window waits for a pick, and Auto end turn waits too.
 - Two, three or four links in one era add 3%, 6% or 10% to science.
@@ -116,12 +119,26 @@ Assumed:
 - A bonus of a few percent is rounded in the realm's favour, so it is worth at least 1.
 - Huts give 20 beakers, 15 times in 100. Gold went from 55 to 40 to make room.
 - A realm enters the next era by itself at the end of the turn it has done everything.
-- Warrior Code gave a point for surviving a lost battle, which cannot happen here. It gives 1 more point for holding off an attack.
-- Writing named the Library, which moved to the Classical era, so it counts Scriptoriums. Mapmaking shows huts within 4 tiles of a city.
 - Bonuses that need happiness, trade, corruption, special resources, puzzles, wonders or unit upgrades say so, and start when those arrive.
-- Rivals learn the cheapest tech open to them, each starting from a face of its own. They stay in the Ancient era until stage 6,
-  as they do not use workers yet.
 - Saves from stage 4 start with nothing known, and keep the units they have.
+
+### Rivals and simulation
+
+Agreed with Ken (Dec 31):
+
+- 3 realms on a small map, 4 on a standard one and 5 on a large one, the player included.
+- For now the game ends when the first realm finishes the Ancient era, and that realm wins. The others are ranked by score:
+  1 for each tech, 2 for each city and 5 for each wonder, in `rules.json`. Nobody can build a wonder before stage 10, so those count from then.
+- Rivals see only what a player in their seat would see, and send the same commands.
+
+Assumed:
+
+- Each rival is dealt one of the eight styles from the seed, never the same one twice in a game. What each style chases is a proposal: `archetypes.md`.
+- Rivals are at peace with each other and with the player until stage 8, so their armies only fight barbarians. They do not sail yet.
+- A game nobody has won after 250 turns counts as stalled in the simulation.
+- A style is flagged when it wins 1.5 times its fair share or more, or half of it or less, and luck alone is unlikely to explain it.
+- Horse Archers can be made for the whole game for now. They should end with the era once the Classical era arrives in stage 11.
+- Saves from stage 5 keep the techs that are still in the tree. What was spent on the others comes back as beakers.
 
 ## Decided while playing
 
@@ -183,6 +200,15 @@ and back out, with no cut. The city panel already lies over the live map, so thi
 - Build the detailed city only when the camera gets near, and fade it in over the simple one, so the far view stays fast.
 - Tile numbers fade out as the camera closes in. Projects under way could show as scaffolding.
 
+## Look of the interface
+
+- The screen is mostly a window to the world: small type, thin panels, and see-through charcoal with no borders.
+- The world supplies the colour. The one accent is the colour of the player's realm, on the main button and on progress.
+  Gold is for prizes and things to notice, and the three branches of research keep their own colours.
+- One plain typeface, Figtree, served with the game.
+- The corner button on the map opens the realm, leader, era and the way to the main menu.
+- Touch screens have no zoom buttons, as pinching does that. Small buttons take taps from a little way around them.
+
 ## Rules by stage
 
 - [x] Stage 1: hex map from a seed, sight and fog, movement range, stack limits
@@ -190,7 +216,7 @@ and back out, with no cut. The city panel already lies over the live map, so thi
 - [x] Stage 3: yields, growth, build slots, workers
 - [x] Stage 4: battles, archers, fortifying, veterans, barbarians, huts, galleys carrying units, gold and repairs
 - [x] Stage 5: research, links, unit unlocks, leaving an era, catch-up
-- [ ] Stage 6: computer rivals and the simulation
+- [x] Stage 6: computer rivals and the simulation
 - [ ] Stage 7: special resources, trade, routes, upkeep, corruption, happiness, finishing projects with gold
 - [ ] Stage 8: diplomacy, culture, borders, capture, governments
 - [ ] Stage 9: intervention charges, leader specialties, two puzzles

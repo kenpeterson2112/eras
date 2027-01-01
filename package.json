@@ -11,12 +11,12 @@
     "check:data": "node scripts/check-data.ts",
     "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.rules.json",
     "test": "vitest run",
+    "simulate": "node scripts/simulate.ts",
     "build": "npm run check:data && npm run check:types && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/nunito-sans": "^6.0.2",
-    "@fontsource/cinzel": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "0.160.0",

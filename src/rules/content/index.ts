@@ -1,3 +1,4 @@
+import archetypes from '../../../data/archetypes.json' with { type: 'json' };
 import buildings from '../../../data/buildings.json' with { type: 'json' };
 import eras from '../../../data/eras.json' with { type: 'json' };
 import governments from '../../../data/governments.json' with { type: 'json' };
@@ -19,7 +20,7 @@ export { FACES } from './schema.ts';
 
 function load() {
   const result = checkContent({
-    buildings, eras, governments, improvements, leaders, map, puzzles, resources, rules, setup, techs, terrain, units, wonders,
+    archetypes, buildings, eras, governments, improvements, leaders, map, puzzles, resources, rules, setup, techs, terrain, units, wonders,
   });
   if (!result.ok)
     throw new Error(result.issues.map((i) => `data/${i.file}.json ${i.path.join('.')}: ${i.message}`).join('\n'));
@@ -34,6 +35,7 @@ function load() {
     improvements: c.improvements.improvements,
     resources: c.resources.resources,
     leaders: c.leaders.leaders,
+    archetypes: c.archetypes.archetypes,
     governments: c.governments.governments,
     wonderFaces: c.wonders.eraFaces,
     puzzles: c.puzzles.puzzles,

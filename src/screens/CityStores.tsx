@@ -14,6 +14,13 @@ interface Props {
   send: (command: Command) => void;
 }
 
+/** An ear of wheat, a log and a rock. */
+const ICONS = {
+  food: 'M11 22V9h2v13zM12 1c3 3 3 6 0 9-3-3-3-6 0-9zM4 8c4 0 6.5 2 6.5 6C6.5 14 4 12 4 8zM20 8c0 4-2.5 6-6.5 6 0-4 2.5-6 6.5-6zM4 14c4 0 6.5 2 6.5 6C6.5 20 4 18 4 14zM20 14c0 4-2.5 6-6.5 6 0-4 2.5-6 6.5-6z',
+  wood: 'M1 5h13a5 7 0 0 0 0 14H1zM18.5 5a4.5 7 0 1 1 0 14 4.5 7 0 0 1 0-14z',
+  ore: 'M2 19 5 9l6-5 7 3 4 7-2 5z',
+};
+
 /**
  * What a city makes and keeps, in a thin column down the left of the screen. Each box fills up towards its limit,
  * and a tap has the citizens favour that resource.
@@ -43,10 +50,12 @@ export function CityStores({ view, city, worked, send }: Props) {
             style={{ '--fill': `${Math.min(100, (100 * kept) / most)}%` } as CSSProperties}
             onClick={() => send({ type: 'focus', city: city.id, focus: favoured ? 'balanced' : id })}
           >
-            <span>{name}</span>
-            <b>{rate}</b>
+            <b>
+              <svg viewBox="0 0 24 24"><path d={ICONS[id]} /></svg>
+              {rate}
+            </b>
             <small>{kept}/{most}</small>
-            {favoured && <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" /></svg>}
+            {favoured && <svg className="star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" /></svg>}
           </button>
         );
       })}

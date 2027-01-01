@@ -37,12 +37,13 @@ export const nextSlotAt = ({ size }: City) => content.rules.cities.buildSlotSize
 export const storeSize = ({ size }: City) => content.rules.building.store + content.rules.building.storePerSize * size;
 
 /** Everything a city could ever start here, in the order of the data files. */
-export function buildable(board: Pick<GameState, 'map' | 'research'>, city: City): Item[] {
+export function buildable(board: Learned & Pick<GameState, 'map'>, city: City): Item[] {
   const coastal = touchesWater(board.map, city.tile);
   const { known } = board.research[city.civ];
-  const units = content.units.filter((unit) => !unit.waitsFor && isUnlocked(known, unit) && (unit.domain === 'land' || coastal));
+  const won = perksOf(board, city.civ, 'trains').map((perk) => perk.unit);
+  const units = content.units.filter((unit) => !unit.waitsFor && isUnlocked(known, unit) && (!unit.prize || won.includes(unit.id)) && (unit.domain === 'land' || coastal));
   const buildings = content.buildings.filter(
-    ({ id, needs }) => !city.buildings.includes(id) && (needs !== 'coast' || coastal),
+    (building) => !city.buildings.includes(building.id) && isUnlocked(known, building) && (building.needs !== 'coast' || coastal),
   );
   return [
     ...city.damaged.map((id): Item => ({ kind: 'repair', id })),
@@ -52,7 +53,7 @@ export function buildable(board: Pick<GameState, 'map' | 'research'>, city: City
 }
 
 /** Why a city cannot start something, or null if it can. */
-export function whyNotBuild(board: Pick<GameState, 'map' | 'cities' | 'research'>, city: City, item: Item): string | null {
+export function whyNotBuild(board: Learned & Pick<GameState, 'map' | 'cities'>, city: City, item: Item): string | null {
   if (!buildable(board, city).some((other) => sameItem(other, item))) return 'This city cannot build that.';
   if (city.projects.length >= content.rules.building.longestQueue) return 'The build list is full.';
   if (item.kind === 'unit') return null;
@@ -75,12 +76,11 @@ function isPaid(board: Learned, civ: number, project: Project): boolean {
 function spend(board: Learned, city: Work) {
   const { mostPerTurn, mostPerTurnPerSize } = content.rules.building;
   const most = mostPerTurn + mostPerTurnPerSize * city.size;
-  const limit = { wood: most, ore: most + total(perksOf(board, city.civ, 'build-rate'), ({ ore }) => ore) };
   for (const project of city.projects.slice(0, buildSlots(city as City)))
     for (const key of RESOURCES) {
       // A tech can make something cheaper than what has gone into it already.
       const owed = Math.max(0, costOf(board, city.civ, project)[key] - project[key]);
-      const paid = Math.min(owed, limit[key], city[key]);
+      const paid = Math.min(owed, most, city[key]);
       project[key] += paid;
       city[key] -= paid;
     }

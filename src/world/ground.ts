@@ -38,10 +38,11 @@ g=mix(paint(.90,.82,.60)*(.88+.2*n3),g,smoothstep(.03,.1,h+(n2-.5)*.05));
 g=mix(g,mix(paint(.72,.70,.48),paint(.10,.25,.30),smoothstep(-.1,-1.1,h)),smoothstep(.03,-.05,h));
 vec2 hex=hexOf(p),at=p-hexCentre(hex);float edge=hexEdge(at);
 vec4 spot=tileAt(hex);float built=mod(spot.a,4.);
-if(built>.5&&built<1.5){vec2 c=at*1.7+vec2(.35,.1),plot=floor(c),in_=abs(fract(c)-.5);float pick=hash21(plot+hex*3.1);
+if(built>.5&&built<1.5||built>2.5){vec2 c=at*1.7+vec2(.35,.1),plot=floor(c),in_=abs(fract(c)-.5);float pick=hash21(plot+hex*3.1);
 float row=.5+.5*sin((pick>.5?at.x:at.y)*62.);vec3 crop=mix(paint(.50,.68,.16),paint(.98,.80,.27),step(.35,fract(pick*7.)));
 crop=mix(paint(.40,.26,.13),crop,.25+.75*row)*(.88+.24*n3);
-g=mix(g,crop,smoothstep(.95,.88,edge)*smoothstep(.47,.43,max(in_.x,in_.y))*smoothstep(.05,.1,h));}
+g=mix(g,crop,smoothstep(.95,.88,edge)*smoothstep(.47,.43,max(in_.x,in_.y))*smoothstep(.05,.1,h));
+if(built>2.5)g=mix(g,paint(.16,.50,.68),smoothstep(.95,.88,edge)*smoothstep(.40,.45,max(in_.x,in_.y))*smoothstep(.05,.1,h));}
 else if(built>1.5)g=mix(g,mix(paint(.36,.25,.19),paint(.62,.38,.21),smoothstep(.6,.9,n3))*(.75+.5*n2),smoothstep(.84,.6,length(at)+(n2-.5)*.3)*.92);
 if(spot.a>3.5){vec2 steps[6]=vec2[6](vec2(1,0),vec2(0,1),vec2(-1,1),vec2(-1,0),vec2(0,-1),vec2(1,-1));float away=length(at);
 for(int i=0;i<6;i++){if(tileAt(hex+steps[i]).a<3.5)continue;float t=float(i)*1.0471976;vec2 d=vec2(cos(t),sin(t));away=min(away,length(at-d*clamp(dot(at,d),0.,.8661)));}

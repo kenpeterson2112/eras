@@ -1,12 +1,12 @@
 import { content } from '../rules/content/index.ts';
 import { nothingKnown } from '../rules/research/learn.ts';
-import type { GameState } from '../rules/state.ts';
+import type { GameState, Research } from '../rules/state.ts';
 
 /**
  * The version of the game record. Raise it whenever GameState changes shape,
  * and add a step to UPGRADES that brings the version before it up to date.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 type OldState = Record<string, unknown>;
 
@@ -48,6 +48,32 @@ const UPGRADES: Record<number, (state: OldState) => OldState> = {
   3: (state) => ({
     ...state, research: (state as { civs: OldState[] }).civs.map(nothingKnown), contested: {}, history: [],
   }),
+  // Stage 6 brought Ken's Ancient tree. What went into techs that are gone comes back as beakers for the next picks.
+  4: (state) => {
+    const COSTS = [32, 64, 80, 100, 125];
+    const GONE: Record<string, number> = {
+      'animal-husbandry': 1, barter: 2, mining: 2, currency: 3, 'weights-and-measures': 4, taxation: 5, hunting: 1, 'iron-working': 5,
+      trails: 1, sailing: 2, surveying: 4, 'royal-roads': 5, ritual: 1, 'oral-tradition': 1, monuments: 4, 'epic-poetry': 5,
+    };
+    const sum = (amounts: number[]) => amounts.reduce((a, b) => a + b, 0);
+    const kept = (techs: Record<string, number>) => Object.fromEntries(Object.entries(techs).filter(([id]) => !(id in GONE)));
+    return {
+      ...state,
+      research: (state.research as Research[]).map((research) => ({
+        known: research.known.filter((id) => !(id in GONE)),
+        queue: [],
+        spent: kept(research.spent),
+        saved: kept(research.saved),
+        places: {},
+        spare:
+          research.spare +
+          sum(research.known.map((id) => (id in GONE ? COSTS[GONE[id] - 1] : 0))) +
+          sum(Object.entries(research.spent).map(([id, beakers]) => (id in GONE ? beakers : 0))),
+      })),
+      contested: {},
+      history: [],
+    };
+  },
 };
 
 export type Opened = { ok: true; state: GameState } | { ok: false; reason: string };

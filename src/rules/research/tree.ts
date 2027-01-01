@@ -1,5 +1,5 @@
 import { content, FACES, techType } from '../content/index.ts';
-import type { Face, Tech, TechLink, UnitType, Unlock } from '../content/index.ts';
+import type { Face, Tech, TechLink, Unlock } from '../content/index.ts';
 
 const eraIndex = new Map(content.eras.map(({ id }, i) => [id, i]));
 
@@ -8,11 +8,13 @@ export const hasReached = (era: string, reached: string) => eraIndex.get(era)! <
 
 export const techsOf = (era: string): Tech[] => content.techs.filter((tech) => tech.era === era);
 
+/** How many levels a face has in an era. */
+export const topLevel = (era: string, face: Face) => Math.max(0, ...techsOf(era).filter((tech) => tech.face === face).map((tech) => tech.level));
+
 /** The highest level of a face that is complete, with every level below it, in one era. */
 export function faceLevel(known: string[], era: string, face: Face): number {
   const open = techsOf(era).filter((tech) => tech.face === face && !known.includes(tech.id));
-  const all = techsOf(era).filter((tech) => tech.face === face).map((tech) => tech.level);
-  return Math.min(Math.max(0, ...all), ...open.map((tech) => tech.level - 1));
+  return Math.min(topLevel(era, face), ...open.map((tech) => tech.level - 1));
 }
 
 /** Whether a tech can be researched now: every tech in the levels below it on its face is known. */
@@ -34,13 +36,28 @@ export function isUnlocked(known: string[], { unlock, era }: { unlock?: Unlock; 
   return 'tech' in unlock ? known.includes(unlock.tech) : faceLevel(known, era, unlock.face) >= unlock.level;
 }
 
-/** Units that a tech brings to a realm that already knows some others. */
-export const unlockedBy = (known: string[], tech: string): UnitType[] =>
-  content.units.filter((unit) => !unit.waitsFor && !isUnlocked(known, unit) && isUnlocked([...known, tech], unit));
+/** Something a tech can bring. */
+export interface Brought {
+  kind: 'unit' | 'building' | 'improvement';
+  id: string;
+  name: string;
+  era: string;
+  unlock?: Unlock;
+  waitsFor?: string;
+}
+const everything: Brought[] = [
+  ...content.units.map((unit) => ({ ...unit, kind: 'unit' as const })),
+  ...content.buildings.map((building) => ({ ...building, kind: 'building' as const })),
+  ...content.improvements.map((improvement) => ({ ...improvement, kind: 'improvement' as const })),
+];
 
-/** Units a tech has a part in bringing, with those that wait for a later part of the game. */
-export const bringsWith = ({ id, face, level, era }: Tech): UnitType[] =>
-  content.units.filter(
+/** What a tech brings to a realm that already knows some others. */
+export const unlockedBy = (known: string[], tech: string): Brought[] =>
+  everything.filter((thing) => !thing.waitsFor && !isUnlocked(known, thing) && isUnlocked([...known, tech], thing));
+
+/** What a tech has a part in bringing, with what waits for a later part of the game. */
+export const bringsWith = ({ id, face, level, era }: Tech): Brought[] =>
+  everything.filter(
     ({ unlock, era: from }) => unlock && ('tech' in unlock ? unlock.tech === id : from === era && unlock.face === face && unlock.level === level),
   );
 

@@ -24,8 +24,10 @@ import { BattleCards } from './BattleCards.tsx';
 import { CityPanel } from './CityPanel.tsx';
 import { CityStores } from './CityStores.tsx';
 import { Discovery } from './Discovery.tsx';
+import { EndNews } from './EndNews.tsx';
 import { EraNews } from './EraNews.tsx';
 import { toPlay } from './fights.ts';
+import { GameMenu } from './GameMenu.tsx';
 import { ResearchScreen } from './ResearchScreen.tsx';
 import { TechNews, turnsText } from './TechNews.tsx';
 import type { Learned } from './TechNews.tsx';
@@ -73,7 +75,7 @@ const NOTHING: ReturnType<typeof toPlay> = { fights: [], walks: [] };
 /** Screens narrower than this need the camera further out to fit a city's land across. */
 const NARROW = 700;
 /** What the column of stores covers at the left of the screen while inside a city, in pixels, with room to spare. */
-const STORES = 88;
+const STORES = 66;
 
 /** The player's capital, or their first unit, or the middle of the map. */
 function homeOf(view: PlayerView): { tile: number; distance: number } {
@@ -90,6 +92,8 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   /** How many windows of news the player has closed since the last command. */
   const [read, setRead] = useState<{ playing?: Playing; windows: number }>({ windows: 0 });
   const [studying, setStudying] = useState(false);
+  /** The finished game whose scores the player has put away. */
+  const [ended, setEnded] = useState<string>();
   /** Cities still to show since the turn passed, because they finished something other than a unit. */
   const [tour, setTour] = useState<{ game?: string; stops: [city: number, finished: string[]][] }>({ stops: [] });
   /** The game whose fights the player has already watched. */
@@ -116,9 +120,9 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const learned = ours.filter((event): event is Learned => event.type === 'discovered');
   const begunEra = ours.find((event) => event.type === 'era-began');
   // One window at a time. What was learned comes last, as it can lead on to the research screen.
-  const news = [found.length > 0 && 'hut', begunEra && 'era', learned.length > 0 && 'tech'].filter((window) => !!window);
+  const news = [found.length > 0 && 'hut', begunEra && !game?.outcome && 'era', learned.length > 0 && 'tech'].filter((window) => !!window);
   const closed = read.playing === playing ? read.windows : 0;
-  const reading = fighting ? undefined : news[closed];
+  const reading = fighting ? undefined : (news[closed] ?? (game?.outcome && ended !== playing?.id ? 'end' : undefined));
   const closeNews = () => setRead({ playing, windows: closed + 1 });
 
   const stops = tour.game === playing?.id ? tour.stops.filter(([id]) => myCities.some((c) => c.id === id)) : [];
@@ -210,7 +214,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const research = view.research[view.civ];
   const science = useMemo(() => (game ? scienceOf(view, view.civ) : 0), [game, view]);
   /** There is something to research, and nothing picked. */
-  const undecided = !!game && myCities.length > 0 && !research.queue.length && openTechs(research.known, view.era).length > 0;
+  const undecided = !!game && !game.outcome && myCities.length > 0 && !research.queue.length && openTechs(research.known, view.era).length > 0;
   // A unit lost in a fight hands over too. Everything waits while the player reads the news or looks at the research.
   const spent = !fighting && !reading && !studying && pick.ordered && !waiting.some((u) => u.id === pick.unit) ? pick.unit : undefined;
   useEffect(() => {
@@ -236,7 +240,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
     else goNext();
   };
   const [autoEnd, setAutoEnd] = useAutoEndTurn(
-    { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && tile < 0 && !idle.length && !undecided && !reading && !studying && !fighting },
+    { key: `${playing?.id} ${game?.turn}`, waiting: waiting.length, clear: !!game && !game.outcome && tile < 0 && !idle.length && !undecided && !reading && !studying && !fighting },
     endTurn,
   );
 
@@ -285,7 +289,7 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
   const messages = playing?.refused ? [playing.refused] : playing && !fighting ? describe(playing.events, view) : [];
 
   return (
-    <main className="map-screen">
+    <main className="map-screen" style={{ '--accent': leaderOf(setup.leader).color } as CSSProperties}>
       <WorldCanvas
         view={view}
         civs={civs}
@@ -304,12 +308,14 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
         onHour={setHour}
       />
       <header className="window top-bar">
-        <button type="button" className="button" onClick={onBack}>
-          {game ? 'Menu' : 'Back'}
-        </button>
+        {game ? (
+          <GameMenu title={game.civs[PLAYER].realm} about={`${leaderOf(game.civs[PLAYER].leader).name}, ${era?.name} era`} onLeave={onBack} />
+        ) : (
+          <button type="button" className="button" onClick={onBack}>Back</button>
+        )}
         <div>
-          <b>{game ? game.civs[PLAYER].realm : 'World preview'}</b>
-          <span>{game ? `Turn ${game.turn}, ${era?.name} era, ${view.gold} gold` : `Seed ${setup.seed}`}</span>
+          <b>{game ? `Turn ${game.turn}` : 'World preview'}</b>
+          <span>{game ? `${view.gold} gold` : `Seed ${setup.seed}`}</span>
         </div>
         {game && <ResearchButton research={research} science={science} undecided={undecided} onClick={() => setStudying(true)} />}
       </header>
@@ -333,6 +339,9 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
       </div>
       {reading === 'hut' && <Discovery key={`hut ${game?.history.length}`} found={found} onClose={closeNews} />}
       {reading === 'era' && game && <EraNews key={`era ${game.history.length}`} realm={game.civs[PLAYER].realm} era={view.era} onClose={closeNews} />}
+      {reading === 'end' && game?.outcome && (
+        <EndNews game={game} outcome={game.outcome} player={PLAYER} onClose={() => setEnded(playing?.id)} onLeave={onBack} />
+      )}
       {reading === 'tech' && (
         <TechNews key={`tech ${game?.history.length}`} view={view} learned={learned} science={science} send={send} onClose={closeNews} onTree={openTree} />
       )}
@@ -440,7 +449,12 @@ export function MapScreen({ setup, map, playing, unsaved, send, onBack, onAnothe
             {cannotFound && <p className="hint">{cannotFound}</p>}
           </TilePanel>
         )}
-        {city ? null : game ? (
+        {city ? null : game?.outcome ? (
+          <div className="dock-buttons">
+            <button type="button" className="button" onClick={() => setEnded(undefined)}>Final scores</button>
+            <button type="button" className="button go" onClick={onBack}>Main menu</button>
+          </div>
+        ) : game ? (
           <div className="dock-buttons">
             {waiting.length > 0 && (
               <button

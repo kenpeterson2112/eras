@@ -1,0 +1,50 @@
+name: Simulate games
+
+# Plays games with the computer in every seat and shows a report on the page of the run.
+# Start it from the Actions tab with the Run workflow button.
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: How many games to play
+        default: '200'
+      size:
+        description: Map size
+        type: choice
+        default: all
+        options: [all, small, medium, large]
+      shape:
+        description: Land shape
+        type: choice
+        default: all
+        options: [all, continents, islands, archipelago]
+      seed:
+        description: Any word. Another word gives other games
+        default: sim
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The choices go in as variables, so whatever is typed is never run as a command.
+      - run: npm run simulate -- --games "$GAMES" --size "$SIZE" --shape "$SHAPE" --seed "$SEED"
+        env:
+          GAMES: ${{ inputs.games }}
+          SIZE: ${{ inputs.size }}
+          SHAPE: ${{ inputs.shape }}
+          SEED: ${{ inputs.seed }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation
+          path: simulation

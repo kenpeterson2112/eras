@@ -8,7 +8,7 @@ import { reachable } from '../src/rules/units/movement.ts';
 import { openRecord, SAVE_VERSION } from '../src/saves/format.ts';
 import { deleteGame, listGames, loadGame, saveGame } from '../src/saves/store.ts';
 
-const start = newGame({ ...defaultSetup('284113'), size: 'small', realm: 'Upper Nile' });
+const start = newGame({ ...defaultSetup('284113', 'small'), realm: 'Upper Nile' });
 const onTurn = (turn: number): GameState => ({ ...start, turn });
 const turnOf = async (id: string, turn?: number) => {
   const opened = await loadGame(id, turn);
@@ -59,6 +59,12 @@ describe('saves', () => {
     expect(openRecord(0, start)).toMatchObject({ reason: expect.stringMatching(/older version/) });
     const stage4 = { ...start, research: undefined, contested: undefined };
     expect(openRecord(3, stage4)).toMatchObject({ ok: true, state: { research: start.civs.map(() => ({ known: [], queue: [] })), contested: {} } });
+    const known = ['pottery', 'hunting', 'mining', 'bronze-working'];
+    const stage5 = { ...start, research: start.civs.map(() => ({ known, queue: ['trails'], spent: { trails: 9, archery: 4 }, saved: { trails: 3 }, spare: 1 })) };
+    const opened = openRecord(4, stage5);
+    // Hunting and Mining cost 32 and 64, and 9 more were on the way to Trails.
+    expect(opened).toMatchObject({ ok: true, state: { contested: {} } });
+    expect(opened.ok && opened.state.research[0]).toEqual({ known: ['pottery', 'bronze-working'], queue: [], spent: { archery: 4 }, saved: {}, places: {}, spare: 106 });
     const stage2 = { ...start, works: undefined, cities: [{ id: 90, civ: 1, name: 'Pella', tile: 5, size: 1 }] };
     const upgraded = openRecord(1, stage2);
     expect(upgraded).toMatchObject({ ok: true, state: { works: {}, cities: [{ name: 'Pella', wood: 0, buildings: ['palace'] }] } });

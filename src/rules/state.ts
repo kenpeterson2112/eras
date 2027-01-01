@@ -8,6 +8,7 @@ export interface Setup extends MapOptions {
   leader: string;
   /** The player's own name for their realm, or empty for the leader's. */
   realm: string;
+  /** Computer rivals. How many follows from the size of the map. */
   rivals: number;
   opening: string;
   huts: HutsLevel;
@@ -37,6 +38,8 @@ export interface Research {
   spent: Record<string, number>;
   /** Beakers taken off techs because other realms already know them. */
   saved: Record<string, number>;
+  /** For each known tech, how many realms had learned it once this one had: 1 for the first in the world. */
+  places: Record<string, number>;
   /** Beakers with no tech to go to yet. */
   spare: number;
 }
@@ -118,6 +121,13 @@ export interface Camp {
   foundBy: number[];
 }
 
+/** The end of a game. */
+export interface Outcome {
+  winner: number;
+  /** By civ. */
+  scores: number[];
+}
+
 /** The whole game as one plain record. The rules read it; screens only draw it. */
 export interface GameState {
   setup: Setup;
@@ -130,7 +140,7 @@ export interface GameState {
   civs: Civ[];
   /** By civ. */
   research: Research[];
-  /** The civ that first completed each era's contested link, by era. */
+  /** The civ that won each contested link, by the id of its prize. */
   contested: Record<string, number>;
   cities: City[];
   units: Unit[];
@@ -139,6 +149,8 @@ export interface GameState {
   /** Tiles with a discovery hut nobody has opened. */
   huts: number[];
   camps: Camp[];
+  /** How the game ended. Left out while it is still going. */
+  outcome?: Outcome;
   /** How many times the dice have come out, so each roll is a new one and a replay rolls the same. */
   rolls: number;
   /** Every command so far. With the setup, this replays the whole game, unless it began in an older version. */

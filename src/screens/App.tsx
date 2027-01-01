@@ -5,15 +5,21 @@ import type { Setup } from '../rules/state.ts';
 import { MapScreen } from './MapScreen.tsx';
 import { SavesScreen } from './SavesScreen.tsx';
 import { SetupScreen } from './SetupScreen.tsx';
+import { watchedSetup } from '../sim/link.ts';
 import { TitleScreen } from './TitleScreen.tsx';
+import { WatchScreen } from './WatchScreen.tsx';
 import { randomSeed } from './seed.ts';
 import { useGame } from './useGame.ts';
 
-type Menu = { name: 'title' } | { name: 'saves' } | { name: 'setup' } | { name: 'preview'; world: NewWorld };
+type Menu = { name: 'title' } | { name: 'saves' } | { name: 'setup' } | { name: 'preview'; world: NewWorld } | { name: 'watch'; setup: Setup };
 
 export function App() {
   const [setup, setSetup] = useState<Setup>(() => defaultSetup(randomSeed()));
-  const [menu, setMenu] = useState<Menu>({ name: 'title' });
+  const [menu, setMenu] = useState<Menu>(() => {
+    // The report on simulated games links here with the game to show.
+    const watched = watchedSetup(window.location.search);
+    return watched ? { name: 'watch', setup: watched } : { name: 'title' };
+  });
   const { playing, unsaved, begin, open, send, leave } = useGame();
 
   const preview = (next: Setup) => {
@@ -25,6 +31,13 @@ export function App() {
     setMenu({ name: 'title' });
   };
 
+  if (menu.name === 'watch') {
+    const leave = () => {
+      window.history.replaceState(null, '', window.location.pathname);
+      toTitle();
+    };
+    return <WatchScreen setup={menu.setup} onLeave={leave} />;
+  }
   // One screen for both, so beginning a previewed world does not build it again.
   const map = playing?.game.map ?? (menu.name === 'preview' ? menu.world.map : undefined);
   if (map)

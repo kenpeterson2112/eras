@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Command, GameEvent } from '../rules/commands.ts';
-import { content, techType } from '../rules/content/index.ts';
+import { techType } from '../rules/content/index.ts';
 import { turnsToLearn } from '../rules/research/learn.ts';
 import { linkOf, openTechs, unlockedBy } from '../rules/research/tree.ts';
 import type { PlayerView } from '../rules/sight.ts';
 import { Notice } from './Notice.tsx';
-import { bonus, count, strength } from './words.ts';
+import { bonus, count, placeName, use } from './words.ts';
 
 export type Learned = Extract<GameEvent, { type: 'discovered' }>;
 
@@ -93,21 +93,22 @@ export function TechNews({ view, learned, science, send, onClose, onTree }: Prop
         return (
           <div key={tech.id}>
             <h2>{tech.name} has been discovered</h2>
+            <p className="badge">★ {placeName(event.place)}</p>
             {event === learned.at(-1) && next && (
               <p>
                 Now researching <b>{techType(next).name}</b>, {turnsText(turnsToLearn(research, science)[0])}
               </p>
             )}
             <ul>
-              {unlockedBy(before, tech.id).map(({ id, name }) => (
-                <li key={id} className="unlocks">New unit: {name}<small>{strength(id)}</small></li>
+              {unlockedBy(before, tech.id).map((thing) => (
+                <li key={thing.id} className="unlocks">New {thing.kind}: {thing.name}<small>{use(thing)}</small></li>
               ))}
-              <li>{bonus(tech)}</li>
-              {link && <li>Linked with {techType(partner!).name}: {bonus(link)}</li>}
-              {event.first && (
+              {tech.buff && <li>{bonus(tech)}</li>}
+              {link && (!link.prize || event.prize) && <li>Linked with {techType(partner!).name}: {bonus(link)}</li>}
+              {event.prize && (
                 <li className="unlocks">
-                  First in the world to make this link
-                  <small>It wins the {content.eras.find(({ id }) => id === tech.era)!.name} era's prize, which arrives with wonders</small>
+                  We won a prize: {link!.prize!.name}
+                  <small>We were the first in the world to make this link, so it is ours alone</small>
                 </li>
               )}
             </ul>
